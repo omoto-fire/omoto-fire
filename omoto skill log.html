@@ -50,6 +50,9 @@
   #loadChart .lc-track{height:12px;background:#111522;border:1px solid var(--line);border-radius:3px;overflow:hidden;}
   #loadChart .lc-bar{height:100%;width:0;transition:width .7s ease-out;}
   #loadChart .lc-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);text-align:right;}
+  #lcSleep{display:block;margin:6px auto 4px;width:224px;height:133px;image-rendering:pixelated;image-rendering:crisp-edges;animation:lcBreath 2.4s ease-in-out infinite;}
+  @keyframes lcBreath{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+  #loadChart .lc-zzz{font-size:12px;color:var(--dim);text-align:center;}
   #loading .sub{font-family:'Zen Kaku Gothic New',sans-serif;font-size:12px;color:var(--dim);letter-spacing:0;line-height:1.7;max-width:320px;white-space:pre-line;}
   #app{max-width:720px;margin:0 auto;padding:14px 12px 0;}
   header.top{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px;border-bottom:2px dashed var(--line);margin-bottom:14px;}
@@ -199,17 +202,38 @@
 <script>
 // これは type="module" ではない、独立した監視スクリプト。
 // Firebase側のimport自体が失敗した場合でも、こちらは必ず動作して状況を表示する。
-// 読み込み中に、前回保存しておいた「前日（直近の稼働日）の個人pt」を棒グラフで表示する
+// 読み込み中に、前回保存しておいた「前日の個人pt」を棒グラフで表示する。
+// 前日が休み（前日の記録がない）と分かっている場合は、寝ているドット絵を表示する。
 (function(){
   try{
     var c = JSON.parse(localStorage.getItem('skilllog_loadChart')||'null');
     var box = document.getElementById('loadChart');
-    if(!c || !box || !c.items || !c.items.length) return;
+    if(!c || !box) return;
+    if(!c.days && c.date){ var o = {}; o[c.date] = c.items||[]; c = {savedAt:c.date, days:o}; } // 旧形式
+    var p2 = function(n){ return (n<10?'0':'')+n; };
+    var iso = function(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); };
+    var now = new Date(), today = iso(now);
+    var yd = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1), yest = iso(yd);
+    var W = ['日','月','火','水','木','金','土'];
+    var label = function(ds){ var d = new Date(ds+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'('+W[d.getDay()]+')'; };
+    var days = c.days||{};
+    var show = null;
+    if(days[yest] && days[yest].length) show = yest;
+    else if(c.savedAt >= today){
+      // 今日保存したデータに前日の記録がない → 前日は休み
+      box.innerHTML = '<div class="lc-title">'+label(yest)+' はお休み</div><canvas id="lcSleep" width="32" height="19"></canvas><div class="lc-zzz">ぐっすり休んで、今日もがんばろう</div>';
+      drawSleep(document.getElementById('lcSleep'));
+      return;
+    } else {
+      var ks = Object.keys(days).filter(function(k){ return k<today && days[k].length; }).sort();
+      if(ks.length) show = ks[ks.length-1];
+    }
+    if(!show) return;
+    var items = days[show];
     var COL = {A:'#4d8fd6', B:'#e0672c', P:'#9a8fae'};
-    var d = new Date(c.date+'T00:00:00'), W = ['日','月','火','水','木','金','土'];
-    var max = Math.max.apply(null, c.items.map(function(x){return x.pt;})) || 1;
-    var html = '<div class="lc-title">'+(d.getMonth()+1)+'/'+d.getDate()+'('+W[d.getDay()]+') の貢献度pt</div>';
-    c.items.forEach(function(x){
+    var max = Math.max.apply(null, items.map(function(x){return x.pt;})) || 1;
+    var html = '<div class="lc-title">'+label(show)+' の貢献度pt</div>';
+    items.forEach(function(x){
       var nm = String(x.name).replace(/[&<>"]/g,'');
       html += '<div class="lc-row"><span class="lc-name">'+nm+'</span><div class="lc-track"><div class="lc-bar" data-w="'+(x.pt/max*100).toFixed(1)+'" style="background:'+(COL[x.team]||'#f5a623')+'"></div></div><span class="lc-val">'+x.pt.toFixed(1)+'</span></div>';
     });
@@ -218,6 +242,33 @@
       Array.prototype.forEach.call(box.querySelectorAll('.lc-bar'), function(b){ b.style.width = b.getAttribute('data-w')+'%'; });
     }); });
   }catch(e){}
+  // 布団で寝ている職人のドット絵（32×19ドット）
+  function drawSleep(cv){
+    var M = [
+      '.........................zzzzz..',
+      '............................z...',
+      '...........................z....',
+      '..........................z.....',
+      '.................zzzz....zzzzz..',
+      '...................z............',
+      '..................z.............',
+      '.................zzzz...........',
+      '...kkkkk........................',
+      '..kyyyyyk.......................',
+      '.kyyyyyyyk......................',
+      'kkhhhhhhhkkkkkkkkkkkkkkkkkkkkk..',
+      'kpkssksskbbbbbbbbbbbbbbbbbbbbbk.',
+      'kpksssssbbbdbbbbbbdbbbbbbdbbbbk.',
+      'kpppkkkkbbbbbbbbbbbbbbbbbbbbbbk.',
+      'kppppppkdddddddddddddddddddddddk',
+      'kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk',
+      'kkwkkkkkkkkkkkkkkkkkkkkkkkkkkwkk',
+      '..k..........................k..'
+    ];
+    var C = {k:'#0a0c12', y:'#f5a623', h:'#2b2118', s:'#e9b98f', p:'#ece7d8', b:'#4d8fd6', d:'#2f5f99', w:'#8a611c', z:'#ffd166'};
+    var ctx = cv.getContext('2d');
+    M.forEach(function(row, y){ for(var x=0;x<row.length;x++){ var col = C[row[x]]; if(col){ ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } } });
+  }
 })();
 (function(){
   function checkStuck(){
@@ -1726,12 +1777,14 @@ function updateRoleUI(){
 function saveLoadChart(){
   try{
     const today = todayStr();
-    const days = Object.keys(dayTotals().tot).filter(ds=> ds<today).sort();
-    if(!days.length) return;
-    const ds = days[days.length-1];
-    const items = employees.map(e=> ({name:e.name, team:e.team, pt:dailyPt(e.name, ds)||0}))
-      .filter(x=> x.pt>0).sort((a,b)=> b.pt-a.pt);
-    localStorage.setItem('skilllog_loadChart', JSON.stringify({date:ds, items}));
+    const days = {};
+    for(let i=1;i<=7;i++){
+      const ds = dateStrAdd(today,-i);
+      if(!dayTotals().tot[ds]) continue;
+      days[ds] = employees.map(e=> ({name:e.name, team:e.team, pt:dailyPt(e.name, ds)||0}))
+        .filter(x=> x.pt>0).sort((a,b)=> b.pt-a.pt);
+    }
+    localStorage.setItem('skilllog_loadChart', JSON.stringify({savedAt:today, days}));
   }catch(e){ console.error('saveLoadChart failed', e); }
 }
 
