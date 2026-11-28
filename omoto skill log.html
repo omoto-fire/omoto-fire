@@ -43,6 +43,13 @@
   .mono{font-family:'JetBrains Mono',monospace;}
   #loading{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--bg);color:var(--amber);font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:1px;}
   #loading[hidden]{display:none;}
+  #loadChart{width:100%;max-width:340px;font-family:'Zen Kaku Gothic New',sans-serif;letter-spacing:0;color:var(--cream);text-align:left;}
+  #loadChart .lc-title{font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px;text-align:center;}
+  #loadChart .lc-row{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:6px;margin:4px 0;font-size:12px;}
+  #loadChart .lc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #loadChart .lc-track{height:12px;background:#111522;border:1px solid var(--line);border-radius:3px;overflow:hidden;}
+  #loadChart .lc-bar{height:100%;width:0;transition:width .7s ease-out;}
+  #loadChart .lc-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);text-align:right;}
   #loading .sub{font-family:'Zen Kaku Gothic New',sans-serif;font-size:12px;color:var(--dim);letter-spacing:0;line-height:1.7;max-width:320px;white-space:pre-line;}
   #app{max-width:720px;margin:0 auto;padding:14px 12px 0;}
   header.top{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px;border-bottom:2px dashed var(--line);margin-bottom:14px;}
@@ -188,10 +195,30 @@
 </style>
 </head>
 <body>
-<div id="loading">LOADING...<div class="sub" id="loadingSub"></div></div>
+<div id="loading">LOADING...<div id="loadChart"></div><div class="sub" id="loadingSub"></div></div>
 <script>
 // これは type="module" ではない、独立した監視スクリプト。
 // Firebase側のimport自体が失敗した場合でも、こちらは必ず動作して状況を表示する。
+// 読み込み中に、前回保存しておいた「前日（直近の稼働日）の個人pt」を棒グラフで表示する
+(function(){
+  try{
+    var c = JSON.parse(localStorage.getItem('skilllog_loadChart')||'null');
+    var box = document.getElementById('loadChart');
+    if(!c || !box || !c.items || !c.items.length) return;
+    var COL = {A:'#4d8fd6', B:'#e0672c', P:'#9a8fae'};
+    var d = new Date(c.date+'T00:00:00'), W = ['日','月','火','水','木','金','土'];
+    var max = Math.max.apply(null, c.items.map(function(x){return x.pt;})) || 1;
+    var html = '<div class="lc-title">'+(d.getMonth()+1)+'/'+d.getDate()+'('+W[d.getDay()]+') の貢献度pt</div>';
+    c.items.forEach(function(x){
+      var nm = String(x.name).replace(/[&<>"]/g,'');
+      html += '<div class="lc-row"><span class="lc-name">'+nm+'</span><div class="lc-track"><div class="lc-bar" data-w="'+(x.pt/max*100).toFixed(1)+'" style="background:'+(COL[x.team]||'#f5a623')+'"></div></div><span class="lc-val">'+x.pt.toFixed(1)+'</span></div>';
+    });
+    box.innerHTML = html;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      Array.prototype.forEach.call(box.querySelectorAll('.lc-bar'), function(b){ b.style.width = b.getAttribute('data-w')+'%'; });
+    }); });
+  }catch(e){}
+})();
 (function(){
   function checkStuck(){
     var app = document.getElementById('app');
@@ -1695,6 +1722,19 @@ function updateRoleUI(){
   btn.textContent = currentRole ? ROLE_LABEL[currentRole] + ' ログイン中' : '🔒 ログイン';
 }
 
+// 次回の読み込み画面用に「今日より前で最新の稼働日」の個人ptを端末に保存しておく
+function saveLoadChart(){
+  try{
+    const today = todayStr();
+    const days = Object.keys(dayTotals().tot).filter(ds=> ds<today).sort();
+    if(!days.length) return;
+    const ds = days[days.length-1];
+    const items = employees.map(e=> ({name:e.name, team:e.team, pt:dailyPt(e.name, ds)||0}))
+      .filter(x=> x.pt>0).sort((a,b)=> b.pt-a.pt);
+    localStorage.setItem('skilllog_loadChart', JSON.stringify({date:ds, items}));
+  }catch(e){ console.error('saveLoadChart failed', e); }
+}
+
 // ---------- init ----------
 async function init(){
   let emp = await storeGet('employees');
@@ -1751,6 +1791,7 @@ async function init(){
   let lvChecked = false;
   onSnapshot(collection(db,'pdata'), (snapshot)=>{
     rebuildPdailyFromSnapshot(snapshot);
+    saveLoadChart();
     if(!lvChecked){ lvChecked = true; setTimeout(checkLevelUps, 800); }
     renderPcountSettings();
     renderRoster();
