@@ -1,0 +1,36 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "access_token": "",
+  "output_dir": "outputs",
+
+  "llm": {
+    "base_url": "http://127.0.0.1:11434/v1",
+    "model": "qwen3:14b",
+    "api_key": "",
+    "temperature": 0.6,
+    "timeout_sec": 600,
+    "extra": {}
+  },
+
+  "backend": {
+    "type": "comfyui",
+    "url": "http://127.0.0.1:8188",
+    "workflow": "workflows/video_api.json",
+    "timeout_sec": 3600,
+
+    "command": ["python3", "/path/to/your_generator.py", "--prompt", "{{PROMPT}}", "--negative", "{{NEGATIVE}}", "--width", "{{WIDTH}}", "--height", "{{HEIGHT}}", "--frames", "{{FRAMES}}", "--seed", "{{SEED}}", "--output", "{{OUTPUT}}"],
+    "cwd": "",
+    "output_ext": "mp4"
+  },
+
+  "generation": {
+    "default_aspect": "16:9",
+    "default_seconds": 5,
+    "max_seconds": 10,
+    "fps": 16,
+    "frame_multiple": 4,
+    "frame_offset": 1,
+    "default_negative": "blurry, low quality, distorted, deformed, watermark, text, static, jitter"
+  }
+}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>動画発注窓口</title>
+<style>
+  :root { --bg:#f6f5f2; --panel:#fff; --ink:#1d1d1f; --sub:#6b6b70; --line:#e3e1dc; --accent:#d9480f; --ok:#2b8a3e; --ng:#c92a2a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141414; --panel:#1e1e1f; --ink:#eee; --sub:#9a9aa0; --line:#333; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--line); background:var(--panel); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:16px; margin:0; }
+  .pill { font-size:12px; color:var(--sub); display:flex; align-items:center; gap:4px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--line); display:inline-block; }
+  .dot.ok { background:var(--ok); } .dot.ng { background:var(--ng); }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 380px; height:calc(100dvh - 49px); }
+  @media (max-width: 860px) { main { grid-template-columns:1fr; height:auto; } #jobs { border-left:none; border-top:1px solid var(--line); } #chat { height:calc(100dvh - 49px); } }
+  #chat { display:flex; flex-direction:column; min-height:0; }
+  #log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .msg { max-width:85%; padding:10px 12px; border-radius:12px; white-space:pre-wrap; line-height:1.6; font-size:15px; }
+  .msg.user { align-self:flex-end; background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
+  .msg.assistant { align-self:flex-start; background:var(--panel); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .msg.sys { align-self:center; color:var(--sub); font-size:13px; }
+  .order { align-self:stretch; background:var(--panel); border:2px solid var(--accent); border-radius:12px; padding:12px; display:grid; gap:8px; }
+  .order h3 { margin:0; font-size:14px; color:var(--accent); }
+  .order label { font-size:12px; color:var(--sub); display:grid; gap:3px; }
+  .order textarea, .order input, .order select { font:inherit; font-size:14px; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); width:100%; }
+  .order textarea { min-height:80px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  form { display:flex; gap:8px; padding:12px; border-top:1px solid var(--line); background:var(--panel); padding-bottom:max(12px, env(safe-area-inset-bottom)); }
+  form textarea { flex:1; font:inherit; font-size:16px; padding:10px; border:1px solid var(--line); border-radius:10px; resize:none; height:46px; max-height:160px; background:var(--bg); color:var(--ink); }
+  button { font:inherit; border:none; border-radius:10px; padding:0 16px; background:var(--accent); color:#fff; font-weight:600; cursor:pointer; min-height:40px; }
+  button.ghost { background:transparent; color:var(--sub); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:default; }
+  #jobs { border-left:1px solid var(--line); overflow-y:auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  #jobs h2 { font-size:14px; margin:4px 0; color:var(--sub); }
+  .job { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:10px; font-size:13px; display:grid; gap:6px; }
+  .job .t { font-weight:600; font-size:14px; }
+  .job .s { font-size:12px; }
+  .s.queued { color:var(--sub); } .s.running { color:var(--accent); } .s.done { color:var(--ok); } .s.error { color:var(--ng); white-space:pre-wrap; }
+  .job video, .job img { width:100%; border-radius:6px; background:#000; }
+  .job .acts { display:flex; gap:6px; } .job .acts button { min-height:30px; font-size:12px; padding:0 10px; }
+  .typing::after { content:"考え中…"; color:var(--sub); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎬 動画発注窓口</h1>
+  <span class="pill"><span id="llmDot" class="dot"></span><span id="llmName">LLM</span></span>
+  <span class="pill"><span id="beDot" class="dot"></span><span id="beName">生成</span></span>
+  <span style="flex:1"></span>
+  <button class="ghost" id="newBtn" title="会話をリセット">新規</button>
+</header>
+<main>
+  <section id="chat">
+    <div id="log"></div>
+    <form id="form">
+      <textarea id="input" placeholder="例：夕暮れの海辺を柴犬が走る。ドローンで追いかける感じ、縦動画で" ></textarea>
+      <button id="send">送信</button>
+    </form>
+  </section>
+  <aside id="jobs"><h2>発注履歴</h2><div id="jobList"></div></aside>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const log = $("#log");
+let messages = JSON.parse(localStorage.getItem("vo_messages") || "[]");
+const ASPECTS = ["16:9","9:16","1:1","4:3","3:4"];
+
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function save(){ localStorage.setItem("vo_messages", JSON.stringify(messages.slice(-60))); }
+
+function addMsg(role, text){
+  const d = document.createElement("div");
+  d.className = "msg " + role;
+  d.textContent = role === "assistant" ? text.replace(/```order[\s\S]*?```/g, "").trim() || "注文書を作りました👇" : text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+}
+
+function addOrder(o){
+  const d = document.createElement("div");
+  d.className = "order";
+  d.innerHTML = `
+    <h3>📝 注文書（編集してから発注できます）</h3>
+    <label>タイトル<input name="title" value="${esc(o.title)}"></label>
+    <label>プロンプト（英語）<textarea name="prompt">${esc(o.prompt)}</textarea></label>
+    <label>ネガティブ<textarea name="negative" style="min-height:44px">${esc(o.negative)}</textarea></label>
+    <div class="row">
+      <label>縦横比<select name="aspect">${ASPECTS.map(a=>`<option ${a===o.aspect?"selected":""}>${a}</option>`).join("")}</select></label>
+      <label>秒数<input name="seconds" type="number" min="1" step="0.5" value="${o.seconds}"></label>
+      <label>シード<input name="seed" placeholder="ランダム" value="${o.seed ?? ""}"></label>
+    </div>
+    <button>この内容で発注する</button>`;
+  d.querySelector("button").onclick = async (e) => {
+    const btn = e.target; btn.disabled = true; btn.textContent = "発注中…";
+    const f = n => d.querySelector(`[name=${n}]`).value;
+    const order = { title:f("title"), prompt:f("prompt"), negative:f("negative"), aspect:f("aspect"), seconds:+f("seconds"), seed:f("seed") || null };
+    try {
+      const r = await api("/api/order", { order });
+      btn.textContent = "✅ 発注済み (" + r.id + ")";
+      refreshJobs();
+    } catch(err){ btn.disabled = false; btn.textContent = "この内容で発注する"; addMsg("sys", "⚠️ " + err.message); }
+  };
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+async function api(path, body){
+  const r = await fetch(path, body ? { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) } : {});
+  const j = await r.json().catch(()=>({error:"HTTP "+r.status}));
+  if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+function render(){
+  log.innerHTML = "";
+  if (!messages.length) addMsg("sys", "作りたい動画を日本語で伝えてください。ローカルLLMが注文書にまとめます。\n（この会話はMac mini内だけで処理され、外部には送られません）");
+  for (const m of messages){ addMsg(m.role, m.content); if (m.order) addOrder(m.order); }
+}
+
+$("#form").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("#input").value.trim(); if (!text) return;
+  $("#input").value = ""; $("#send").disabled = true;
+  messages.push({ role:"user", content:text }); save(); addMsg("user", text);
+  const t = document.createElement("div"); t.className = "msg assistant typing"; log.appendChild(t); log.scrollTop = log.scrollHeight;
+  try {
+    const r = await api("/api/chat", { messages: messages.map(({role,content})=>({role,content})) });
+    t.remove();
+    messages.push({ role:"assistant", content:r.reply, order:r.order }); save();
+    addMsg("assistant", r.reply); if (r.order) addOrder(r.order);
+  } catch(err){ t.remove(); addMsg("sys", "⚠️ " + err.message); }
+  $("#send").disabled = false; $("#input").focus();
+};
+$("#input").addEventListener("keydown", e => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#form").requestSubmit(); }
+});
+$("#newBtn").onclick = () => { if (confirm("会話をリセットしますか？（発注履歴は残ります）")) { messages = []; save(); render(); } };
+
+const STATUS = { queued:"⏳ 順番待ち", running:"⚙️ 生成中", done:"✅ 完成", error:"❌ エラー" };
+let lastJobs = "";
+async function refreshJobs(){
+  let jobs; try { jobs = await api("/api/jobs"); } catch { return; }
+  const key = JSON.stringify(jobs.map(j=>[j.id,j.status])); if (key === lastJobs) return; lastJobs = key;
+  $("#jobList").innerHTML = jobs.length ? "" : `<div class="pill">まだ発注はありません</div>`;
+  for (const j of jobs){
+    const d = document.createElement("div"); d.className = "job";
+    const el = j.started ? Math.round(((j.finished||Date.now()/1000) - j.started)) : null;
+    let media = "";
+    for (const f of (j.files||[])){
+      const u = "/files/" + encodeURIComponent(f);
+      if (/\.(mp4|webm|mov)$/i.test(f)) media += `<video src="${u}" controls playsinline loop muted></video>`;
+      else if (/\.(gif|webp|png|jpe?g)$/i.test(f)) media += `<img src="${u}">`;
+      else media += `<a href="${u}" target="_blank">${esc(f)}</a>`;
+    }
+    d.innerHTML = `
+      <div class="t">${esc(j.order.title)}</div>
+      <div class="s ${j.status}">${STATUS[j.status]||j.status}${el!=null?` · ${el}秒`:""}${j.error?"\n"+esc(j.error):""}</div>
+      ${media}
+      <div class="pill">${esc(j.order.aspect)} · ${j.order.seconds}秒 · seed ${j.params?.SEED ?? "-"} · ${esc(j.id)}</div>
+      <div class="acts">
+        ${(j.files||[]).filter(f=>/\.(mp4|webm|mov|gif)$/i.test(f)).map(f=>`<a href="/files/${encodeURIComponent(f)}" download><button class="ghost">保存</button></a>`).join("")}
+        <button class="ghost" data-act="again">同じ内容で再発注</button>
+        <button class="ghost" data-act="edit">チャットで直す</button>
+      </div>`;
+    d.querySelector('[data-act=again]').onclick = async () => { await api("/api/order", { order:{...j.order, seed:null} }); refreshJobs(); };
+    d.querySelector('[data-act=edit]').onclick = () => {
+      $("#input").value = `「${j.order.title}」（prompt: ${j.order.prompt}）を修正したい：`; $("#input").focus();
+    };
+    $("#jobList").appendChild(d);
+  }
+}
+
+async function refreshStatus(){
+  try {
+    const s = await api("/api/status");
+    $("#llmDot").className = "dot " + (s.llm_ok ? "ok" : "ng"); $("#llmName").textContent = s.llm_model;
+    $("#beDot").className = "dot " + (s.backend_ok ? "ok" : "ng"); $("#beName").textContent = s.backend + (s.queue ? ` (待ち${s.queue})` : "");
+  } catch {}
+}
+
+render(); refreshJobs(); refreshStatus();
+setInterval(refreshJobs, 3000); setInterval(refreshStatus, 15000);
+</script>
+</body>
+</html>
