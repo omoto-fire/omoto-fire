@@ -39,13 +39,41 @@ OUT_DIR = (BASE / CFG.get("output_dir", "outputs")).resolve()
 OUT_DIR.mkdir(parents=True, exist_ok=True)
 JOBS_PATH = OUT_DIR / "jobs.json"
 
-ASPECTS = {
-    "16:9": (832, 480),
-    "9:16": (480, 832),
-    "1:1": (640, 640),
-    "4:3": (704, 528),
-    "3:4": (528, 704),
+UPLOAD_DIR = OUT_DIR / "uploads"
+UPLOAD_DIR.mkdir(exist_ok=True)
+
+# Wan 2.2 TI2V-5B 向け（幅・高さは 32 の倍数）。config の generation.resolutions で上書き可。
+DEFAULT_RESOLUTIONS = {
+    "standard": {"16:9": [1280, 704], "9:16": [704, 1280], "1:1": [960, 960], "4:3": [1024, 768], "3:4": [768, 1024]},
+    "draft": {"16:9": [832, 480], "9:16": [480, 832], "1:1": [640, 640], "4:3": [704, 544], "3:4": [544, 704]},
 }
+QUALITIES = ("draft", "standard")
+
+
+def resolutions():
+    r = {q: dict(v) for q, v in DEFAULT_RESOLUTIONS.items()}
+    for q, v in CFG.get("generation", {}).get("resolutions", {}).items():
+        r.setdefault(q, {}).update(v)
+    return r
+
+
+ASPECTS = tuple(DEFAULT_RESOLUTIONS["standard"])
+
+
+def workflow_meta():
+    """setup_workflow.py が書き出す、元ワークフローの既定値（fps・steps など）。"""
+    p = BASE / "workflows" / "workflow_meta.json"
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def gen_setting(key, default=None):
+    gen = CFG.get("generation", {})
+    if key in gen:
+        return gen[key]
+    return workflow_meta().get(key, default)
 
 SYSTEM_PROMPT = """あなたは動画生成ツールの「発注窓口」担当です。ユーザーは日本語で作りたい動画を伝えてきます。
 あなたの仕事:
@@ -56,7 +84,7 @@ SYSTEM_PROMPT = """あなたは動画生成ツールの「発注窓口」担当�
 {
   "title": "日本語の短いタイトル",
   "prompt": "English prompt for the video model. Describe subject, action, camera motion, lighting, style in one rich paragraph.",
-  "negative": "English negative prompt",
+  "negative": "",
   "aspect": "16:9",
   "seconds": 5,
   "seed": null
@@ -64,7 +92,10 @@ SYSTEM_PROMPT = """あなたは動画生成ツールの「発注窓口」担当�
 ```
 
 ルール:
-- prompt と negative は必ず英語。aspect は 16:9 / 9:16 / 1:1 / 4:3 / 3:4 のどれか。seconds は 1〜{max_seconds}。
+- prompt は必ず英語。被写体の見た目・動き・カメラの動き・光・質感を具体的に。動きは1〜2個に絞る（短い動画なので）。
+- negative は基本は空文字 ""。ユーザーが「〇〇は出さないで」と言ったときだけ英語で書く（標準のネガティブは自動で付く）。
+- ユーザーが画像を添付している場合、その画像が動画の1コマ目になる。prompt にはその画像から「どう動くか」を中心に書く。
+- aspect は 16:9 / 9:16 / 1:1 / 4:3 / 3:4 のどれか。seconds は 1〜{max_seconds}。
 - 修正依頼が来たら、修正後の注文書を丸ごと出し直す。
 - 注文書以外の説明は簡潔に。"""
 
@@ -118,8 +149,40 @@ def http_json(url, payload=None, timeout=600):
     llm = CFG.get("llm", {})
     if llm.get("api_key") and url.startswith(llm.get("base_url", "\0")):
         req.add_header("Authorization", "Bearer " + llm["api_key"])
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")[:1500]
+        raise RuntimeError(f"{url} が HTTP {e.code} を返しました: {detail}") from None
+
+
+def http_multipart(url, fields, file_field, filename, data, timeout=120):
+    boundary = "----vo" + uuid.uuid4().hex
+    parts = []
+    for k, v in fields.items():
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode())
+    ctype = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{file_field}"; filename="{filename}"\r\n'
+        f"Content-Type: {ctype}\r\n\r\n".encode() + data + b"\r\n"
+    )
+    parts.append(f"--{boundary}--\r\n".encode())
+    req = urllib.request.Request(url, data=b"".join(parts), headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode())
+
+
+def unload_llm():
+    """Mac はメモリ共有なので、生成前に Ollama のモデルをメモリから降ろす（Ollama 以外では何もしない）。"""
+    llm = CFG["llm"]
+    if not llm.get("unload_before_generate", True):
+        return
+    native = re.sub(r"/v1/?$", "", llm["base_url"].rstrip("/"))
+    try:
+        http_json(native + "/api/generate", {"model": llm["model"], "keep_alive": 0}, timeout=30)
+    except Exception:
+        pass
 
 
 def strip_think(text):
@@ -140,8 +203,12 @@ def extract_order(text):
 
 def normalize_order(o):
     gen = CFG.get("generation", {})
-    max_s = gen.get("max_seconds", 10)
+    max_s = gen.get("max_seconds", 5)
     aspect = o.get("aspect") if o.get("aspect") in ASPECTS else gen.get("default_aspect", "16:9")
+    quality = o.get("quality") if o.get("quality") in QUALITIES else gen.get("default_quality", "draft")
+    image = os.path.basename(str(o.get("image") or "")) or None
+    if image and not (UPLOAD_DIR / image).is_file():
+        image = None
     try:
         seconds = max(1, min(max_s, float(o.get("seconds") or gen.get("default_seconds", 5))))
     except (TypeError, ValueError):
@@ -154,30 +221,37 @@ def normalize_order(o):
     return {
         "title": str(o.get("title") or "無題")[:80],
         "prompt": str(o.get("prompt") or "").strip(),
-        "negative": str(o.get("negative") or gen.get("default_negative", "")).strip(),
+        "negative": str(o.get("negative") or "").strip(),
         "aspect": aspect,
         "seconds": seconds,
         "seed": seed,
+        "quality": quality,
+        "image": image,
     }
 
 
 def render_params(order):
     gen = CFG.get("generation", {})
-    w, h = ASPECTS[order["aspect"]]
-    fps = gen.get("fps", 16)
-    frames = int(round(order["seconds"] * fps))
-    step = gen.get("frame_multiple", 4)  # Wan系は 4n+1 フレーム
-    frames = (frames // step) * step + gen.get("frame_offset", 1)
+    w, h = resolutions()[order["quality"]][order["aspect"]]
+    fps = gen_setting("fps", 24)
+    step = gen.get("frame_multiple", 4)  # Wan 系は 4n+1 フレーム
+    frames = int(round(order["seconds"] * fps)) // step * step + gen.get("frame_offset", 1)
     seed = order["seed"] if order["seed"] is not None else random.randint(0, 2**31 - 1)
+    steps = gen_setting("steps", 20)
+    if order["quality"] == "draft":
+        steps = gen.get("draft_steps") or max(8, int(steps * 0.75))
+    negative = ", ".join(x for x in (gen_setting("default_negative", ""), order["negative"]) if x)
     return {
         "PROMPT": order["prompt"],
-        "NEGATIVE": order["negative"],
+        "NEGATIVE": negative,
         "WIDTH": w,
         "HEIGHT": h,
         "FRAMES": frames,
         "FPS": fps,
         "SECONDS": order["seconds"],
         "SEED": seed,
+        "STEPS": steps,
+        "IMAGE": "",
     }
 
 
@@ -199,14 +273,38 @@ def fill_placeholders(obj, params):
 def run_comfyui(job, params):
     bc = CFG["backend"]
     base = bc.get("url", "http://127.0.0.1:8188").rstrip("/")
-    wf_path = BASE / bc.get("workflow", "workflows/video_api.json")
+    image = job["order"].get("image")
+    if image:
+        wf_path = BASE / bc.get("workflow_i2v", "workflows/video_i2v_api.json")
+        if not wf_path.exists():
+            raise RuntimeError(f"画像つき注文用のワークフロー {wf_path.name} がありません（setup_workflow.py を実行してください）")
+        up = http_multipart(base + "/upload/image", {"overwrite": "true", "subfolder": "video-order", "type": "input"},
+                            "image", image, (UPLOAD_DIR / image).read_bytes())
+        params["IMAGE"] = f"{up['subfolder']}/{up['name']}" if up.get("subfolder") else up["name"]
+        STORE.update(job["id"], params=params)
+    else:
+        wf_path = BASE / bc.get("workflow", "workflows/video_api.json")
+    if not wf_path.exists():
+        raise RuntimeError(f"ワークフロー {wf_path.name} がありません（setup_workflow.py を実行してください）")
     workflow = fill_placeholders(json.loads(wf_path.read_text(encoding="utf-8")), params)
+    unload_llm()
+    try:
+        return _comfy_wait(job, base, bc, workflow)
+    finally:
+        if bc.get("free_after", True):
+            try:  # 生成が終わったら ComfyUI のモデルを降ろし、LLM が使えるメモリを空ける
+                http_json(base + "/free", {"unload_models": True, "free_memory": True}, timeout=30)
+            except Exception:
+                pass
+
+
+def _comfy_wait(job, base, bc, workflow):
     res = http_json(base + "/prompt", {"prompt": workflow, "client_id": "video-order"})
     if res.get("node_errors"):
         raise RuntimeError("ComfyUI ノードエラー: " + json.dumps(res["node_errors"], ensure_ascii=False)[:500])
     pid = res["prompt_id"]
     STORE.update(job["id"], backend_ref=pid)
-    deadline = time.time() + bc.get("timeout_sec", 3600)
+    deadline = time.time() + bc.get("timeout_sec", 10800)
     while time.time() < deadline:
         time.sleep(3)
         hist = http_json(f"{base}/history/{pid}", timeout=30)
@@ -246,6 +344,8 @@ def run_command(job, params):
     ext = bc.get("output_ext", "mp4")
     name = f"{job['id']}.{ext}"
     p = dict(params, OUTPUT=str(OUT_DIR / name), OUTPUT_DIR=str(OUT_DIR), JOB_ID=job["id"])
+    if job["order"].get("image"):
+        p["IMAGE"] = str(UPLOAD_DIR / job["order"]["image"])
     cmd = bc["command"]
     args = fill_placeholders(cmd if isinstance(cmd, list) else shlex.split(cmd), p)
     args = [str(a) for a in args]
@@ -349,9 +449,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, status_info())
         if url.path == "/api/jobs":
             return self.send(200, STORE.list())
-        if url.path.startswith("/files/"):
-            name = os.path.basename(urllib.parse.unquote(url.path[7:]))
-            f = OUT_DIR / name
+        if url.path.startswith(("/files/", "/uploads/")):
+            folder = UPLOAD_DIR if url.path.startswith("/uploads/") else OUT_DIR
+            name = os.path.basename(urllib.parse.unquote(url.path.split("/", 2)[2]))
+            f = folder / name
             if not f.is_file():
                 return self.send(404, {"error": "not found"})
             ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
@@ -396,6 +497,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, chat(self.body()))
             if path == "/api/order":
                 return self.send(200, submit(self.body()))
+            if path == "/api/upload":
+                return self.send(200, upload(self))
         except urllib.error.URLError as e:
             return self.send(502, {"error": f"接続できません: {e.reason}（ローカルLLM/生成ツールが起動しているか確認）"})
         except Exception as e:
@@ -406,7 +509,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def chat(req):
     llm = CFG["llm"]
-    max_s = CFG.get("generation", {}).get("max_seconds", 10)
+    max_s = CFG.get("generation", {}).get("max_seconds", 5)
     messages = [{"role": "system", "content": SYSTEM_PROMPT.replace("{max_seconds}", str(max_s))}]
     for m in req.get("messages", [])[-40:]:
         if m.get("role") in ("user", "assistant") and m.get("content"):
@@ -416,6 +519,18 @@ def chat(req):
     res = http_json(llm["base_url"].rstrip("/") + "/chat/completions", payload, timeout=llm.get("timeout_sec", 600))
     text = strip_think(res["choices"][0]["message"].get("content") or "")
     return {"reply": text, "order": extract_order(text)}
+
+
+def upload(h):
+    n = int(h.headers.get("Content-Length") or 0)
+    if n <= 0 or n > 30 * 1024 * 1024:
+        raise ValueError("画像は 30MB までです")
+    ext = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}.get(h.headers.get("Content-Type", "").split(";")[0])
+    if not ext:
+        raise ValueError("PNG / JPEG / WebP の画像を選んでください")
+    name = time.strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:6] + ext
+    (UPLOAD_DIR / name).write_bytes(h.rfile.read(n))
+    return {"image": name}
 
 
 def submit(req):
@@ -446,6 +561,9 @@ def status_info():
         except Exception:
             pass
     info["queue"] = len(QUEUE)
+    info["max_seconds"] = CFG.get("generation", {}).get("max_seconds", 5)
+    info["resolutions"] = resolutions()
+    info["i2v"] = bc["type"] != "comfyui" or (BASE / bc.get("workflow_i2v", "workflows/video_i2v_api.json")).exists()
     return info
 
 

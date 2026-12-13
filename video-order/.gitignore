@@ -2,3 +2,5 @@ config.json
 outputs/
 workflows/video_api.json
 __pycache__/
+workflows/video_i2v_api.json
+workflows/workflow_meta.json

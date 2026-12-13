@@ -10,6 +10,7 @@
     "api_key": "",
     "temperature": 0.6,
     "timeout_sec": 600,
+    "unload_before_generate": true,
     "extra": {}
   },
 
@@ -17,20 +18,17 @@
     "type": "comfyui",
     "url": "http://127.0.0.1:8188",
     "workflow": "workflows/video_api.json",
-    "timeout_sec": 3600,
-
-    "command": ["python3", "/path/to/your_generator.py", "--prompt", "{{PROMPT}}", "--negative", "{{NEGATIVE}}", "--width", "{{WIDTH}}", "--height", "{{HEIGHT}}", "--frames", "{{FRAMES}}", "--seed", "{{SEED}}", "--output", "{{OUTPUT}}"],
-    "cwd": "",
-    "output_ext": "mp4"
+    "workflow_i2v": "workflows/video_i2v_api.json",
+    "free_after": true,
+    "timeout_sec": 10800
   },
 
   "generation": {
     "default_aspect": "16:9",
+    "default_quality": "draft",
     "default_seconds": 5,
-    "max_seconds": 10,
-    "fps": 16,
+    "max_seconds": 5,
     "frame_multiple": 4,
-    "frame_offset": 1,
-    "default_negative": "blurry, low quality, distorted, deformed, watermark, text, static, jitter"
+    "frame_offset": 1
   }
 }

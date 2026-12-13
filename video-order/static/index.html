@@ -43,6 +43,15 @@
   .job video, .job img { width:100%; border-radius:6px; background:#000; }
   .job .acts { display:flex; gap:6px; } .job .acts button { min-height:30px; font-size:12px; padding:0 10px; }
   .typing::after { content:"考え中…"; color:var(--sub); }
+  .attach { display:flex; gap:8px; align-items:center; padding:8px 12px 0; background:var(--panel); border-top:1px solid var(--line); }
+  .attach img { height:56px; border-radius:6px; }
+  .attach button { min-height:28px; padding:0 10px; font-size:12px; }
+  form { border-top:none !important; }
+  .clip { width:40px; padding:0; font-size:20px; background:transparent; color:var(--sub); border:1px solid var(--line); }
+  .msg img, .order img.src, .job img.src { max-width:160px; border-radius:6px; display:block; margin-top:6px; }
+  .order .srcrow { display:flex; gap:10px; align-items:center; font-size:12px; color:var(--sub); }
+  .order .srcrow img { max-width:90px; margin:0; }
+  .hint { font-size:12px; color:var(--sub); }
 </style>
 </head>
 <body>
@@ -56,8 +65,11 @@
 <main>
   <section id="chat">
     <div id="log"></div>
+    <div class="attach" id="attachBar" hidden><img id="attachImg"><span class="hint" id="attachInfo"></span><button class="ghost" id="attachDel">外す</button></div>
     <form id="form">
-      <textarea id="input" placeholder="例：夕暮れの海辺を柴犬が走る。ドローンで追いかける感じ、縦動画で" ></textarea>
+      <button type="button" class="clip" id="clipBtn" title="画像を添付（1コマ目になります）">📎</button>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <textarea id="input" placeholder="例：夕暮れの海辺を柴犬が走る。ドローンで追いかける感じ、縦動画で"></textarea>
       <button id="send">送信</button>
     </form>
   </section>
@@ -67,36 +79,49 @@
 const $ = s => document.querySelector(s);
 const log = $("#log");
 let messages = JSON.parse(localStorage.getItem("vo_messages") || "[]");
+let attached = JSON.parse(localStorage.getItem("vo_attached") || "null");   // {image, aspect}
+let SV = { resolutions:{}, max_seconds:5, i2v:true };
 const ASPECTS = ["16:9","9:16","1:1","4:3","3:4"];
+const QUALITY = { draft:"下書き（速い）", standard:"本番（720p）" };
 
-function esc(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-function save(){ localStorage.setItem("vo_messages", JSON.stringify(messages.slice(-60))); }
+function esc(s){ return String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function save(){ localStorage.setItem("vo_messages", JSON.stringify(messages.slice(-60))); localStorage.setItem("vo_attached", JSON.stringify(attached)); }
+function res(q, a){ const r = SV.resolutions?.[q]?.[a]; return r ? `${r[0]}×${r[1]}` : ""; }
 
-function addMsg(role, text){
+function addMsg(role, text, image){
   const d = document.createElement("div");
   d.className = "msg " + role;
   d.textContent = role === "assistant" ? text.replace(/```order[\s\S]*?```/g, "").trim() || "注文書を作りました👇" : text;
+  if (image){ const i = document.createElement("img"); i.src = "/uploads/" + encodeURIComponent(image); d.appendChild(i); }
   log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
 }
 
-function addOrder(o){
+function addOrder(o, image){
   const d = document.createElement("div");
   d.className = "order";
+  const q = o.quality || "draft";
   d.innerHTML = `
     <h3>📝 注文書（編集してから発注できます）</h3>
+    ${image ? `<label class="srcrow"><img class="src" src="/uploads/${encodeURIComponent(image)}"><span><input type="checkbox" name="useimg" checked style="width:auto"> この画像を1コマ目にする</span></label>` : ""}
     <label>タイトル<input name="title" value="${esc(o.title)}"></label>
     <label>プロンプト（英語）<textarea name="prompt">${esc(o.prompt)}</textarea></label>
-    <label>ネガティブ<textarea name="negative" style="min-height:44px">${esc(o.negative)}</textarea></label>
+    <label>追加ネガティブ（任意・標準のネガティブは自動で付きます）<input name="negative" value="${esc(o.negative)}"></label>
     <div class="row">
       <label>縦横比<select name="aspect">${ASPECTS.map(a=>`<option ${a===o.aspect?"selected":""}>${a}</option>`).join("")}</select></label>
-      <label>秒数<input name="seconds" type="number" min="1" step="0.5" value="${o.seconds}"></label>
+      <label>秒数（最大${SV.max_seconds}）<input name="seconds" type="number" min="1" max="${SV.max_seconds}" step="0.5" value="${o.seconds}"></label>
       <label>シード<input name="seed" placeholder="ランダム" value="${o.seed ?? ""}"></label>
     </div>
-    <button>この内容で発注する</button>`;
-  d.querySelector("button").onclick = async (e) => {
+    <label>画質<select name="quality">${Object.entries(QUALITY).map(([k,v])=>`<option value="${k}" ${k===q?"selected":""}>${v}</option>`).join("")}</select></label>
+    <div class="hint" data-res></div>
+    <button data-go>この内容で発注する</button>`;
+  const f = n => d.querySelector(`[name=${n}]`);
+  const upd = () => { d.querySelector("[data-res]").textContent = `出力サイズ ${res(f("quality").value, f("aspect").value)}・Mac mini では本番画質はかなり時間がかかります。まず下書きで動きを確認するのがおすすめ`; };
+  f("quality").onchange = f("aspect").onchange = upd; upd();
+  d.querySelector("[data-go]").onclick = async (e) => {
     const btn = e.target; btn.disabled = true; btn.textContent = "発注中…";
-    const f = n => d.querySelector(`[name=${n}]`).value;
-    const order = { title:f("title"), prompt:f("prompt"), negative:f("negative"), aspect:f("aspect"), seconds:+f("seconds"), seed:f("seed") || null };
+    const order = { title:f("title").value, prompt:f("prompt").value, negative:f("negative").value, aspect:f("aspect").value,
+      seconds:+f("seconds").value, seed:f("seed").value || null, quality:f("quality").value,
+      image: image && f("useimg")?.checked ? image : null };
     try {
       const r = await api("/api/order", { order });
       btn.textContent = "✅ 発注済み (" + r.id + ")";
@@ -106,8 +131,10 @@ function addOrder(o){
   log.appendChild(d); log.scrollTop = log.scrollHeight;
 }
 
-async function api(path, body){
-  const r = await fetch(path, body ? { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) } : {});
+async function api(path, body, raw){
+  const opt = raw ? { method:"POST", headers:{"Content-Type":raw.type}, body:raw }
+    : body ? { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body) } : {};
+  const r = await fetch(path, opt);
   const j = await r.json().catch(()=>({error:"HTTP "+r.status}));
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
   return j;
@@ -115,58 +142,100 @@ async function api(path, body){
 
 function render(){
   log.innerHTML = "";
-  if (!messages.length) addMsg("sys", "作りたい動画を日本語で伝えてください。ローカルLLMが注文書にまとめます。\n（この会話はMac mini内だけで処理され、外部には送られません）");
-  for (const m of messages){ addMsg(m.role, m.content); if (m.order) addOrder(m.order); }
+  if (!messages.length) addMsg("sys", "作りたい動画を日本語で伝えてください。ローカルLLMが注文書にまとめます。\n📎 で画像を添付すると、その画像を1コマ目にして動かします。\n（この会話はMac mini内だけで処理され、外部には送られません）");
+  for (const m of messages){ addMsg(m.role, m.content, m.image); if (m.order) addOrder(m.order, m.order_image); }
+  renderAttach();
 }
+
+// ---- 画像添付
+function nearestAspect(w, h){
+  const r = w / h; let best = "16:9", bd = 9;
+  for (const a of ASPECTS){ const [x,y] = a.split(":").map(Number); const dd = Math.abs(Math.log(r/(x/y))); if (dd < bd){ bd = dd; best = a; } }
+  return best;
+}
+function renderAttach(){
+  $("#attachBar").hidden = !attached;
+  if (attached){ $("#attachImg").src = "/uploads/" + encodeURIComponent(attached.image); $("#attachInfo").textContent = `添付中（${attached.aspect}）。この会話の注文書に使われます`; }
+}
+$("#clipBtn").onclick = () => {
+  if (!SV.i2v) return addMsg("sys", "⚠️ 画像→動画用のワークフローがまだありません（setup_workflow.py を実行してください）");
+  $("#file").click();
+};
+$("#file").onchange = async () => {
+  const file = $("#file").files[0]; $("#file").value = ""; if (!file) return;
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await new Promise((ok, ng) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ng; i.src = url; });
+    const r = await api("/api/upload", null, file);
+    attached = { image:r.image, aspect:nearestAspect(img.naturalWidth, img.naturalHeight), fresh:true }; save(); renderAttach();
+    $("#input").focus();
+  } catch(err){ addMsg("sys", "⚠️ 画像を添付できません: " + err.message); }
+};
+$("#attachDel").onclick = () => { attached = null; save(); renderAttach(); };
 
 $("#form").onsubmit = async (e) => {
   e.preventDefault();
-  const text = $("#input").value.trim(); if (!text) return;
+  let text = $("#input").value.trim(); if (!text) return;
   $("#input").value = ""; $("#send").disabled = true;
-  messages.push({ role:"user", content:text }); save(); addMsg("user", text);
+  const msg = { role:"user", content:text };
+  if (attached?.fresh){
+    msg.image = attached.image; attached.fresh = false;
+    msg.content = `［画像を添付しました。縦横比は ${attached.aspect}。この画像を1コマ目にして動かしたい］\n` + text;
+  }
+  messages.push(msg); save(); addMsg("user", msg.content, msg.image);
   const t = document.createElement("div"); t.className = "msg assistant typing"; log.appendChild(t); log.scrollTop = log.scrollHeight;
   try {
     const r = await api("/api/chat", { messages: messages.map(({role,content})=>({role,content})) });
     t.remove();
-    messages.push({ role:"assistant", content:r.reply, order:r.order }); save();
-    addMsg("assistant", r.reply); if (r.order) addOrder(r.order);
+    if (r.order && attached) r.order.aspect = attached.aspect;   // 画像つきは画像の縦横比に合わせる
+    const m = { role:"assistant", content:r.reply, order:r.order, order_image: r.order && attached ? attached.image : null };
+    messages.push(m); save();
+    addMsg("assistant", r.reply); if (r.order) addOrder(r.order, m.order_image);
   } catch(err){ t.remove(); addMsg("sys", "⚠️ " + err.message); }
   $("#send").disabled = false; $("#input").focus();
 };
 $("#input").addEventListener("keydown", e => {
   if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $("#form").requestSubmit(); }
 });
-$("#newBtn").onclick = () => { if (confirm("会話をリセットしますか？（発注履歴は残ります）")) { messages = []; save(); render(); } };
+$("#newBtn").onclick = () => { if (confirm("会話をリセットしますか？（発注履歴は残ります）")) { messages = []; attached = null; save(); render(); } };
 
+// ---- 発注履歴
 const STATUS = { queued:"⏳ 順番待ち", running:"⚙️ 生成中", done:"✅ 完成", error:"❌ エラー" };
 let lastJobs = "";
 async function refreshJobs(){
   let jobs; try { jobs = await api("/api/jobs"); } catch { return; }
-  const key = JSON.stringify(jobs.map(j=>[j.id,j.status])); if (key === lastJobs) return; lastJobs = key;
+  const now = Date.now()/1000;
+  const key = JSON.stringify(jobs.map(j=>[j.id, j.status, j.status==="running" ? Math.floor(now/10) : 0])); if (key === lastJobs) return; lastJobs = key;
   $("#jobList").innerHTML = jobs.length ? "" : `<div class="pill">まだ発注はありません</div>`;
   for (const j of jobs){
     const d = document.createElement("div"); d.className = "job";
-    const el = j.started ? Math.round(((j.finished||Date.now()/1000) - j.started)) : null;
+    const el = j.started ? Math.round((j.finished || now) - j.started) : null;
+    const elTxt = el == null ? "" : el >= 60 ? ` · ${Math.floor(el/60)}分${el%60}秒` : ` · ${el}秒`;
     let media = "";
     for (const f of (j.files||[])){
       const u = "/files/" + encodeURIComponent(f);
-      if (/\.(mp4|webm|mov)$/i.test(f)) media += `<video src="${u}" controls playsinline loop muted></video>`;
+      if (/\.(mp4|webm|mov|mkv)$/i.test(f)) media += `<video src="${u}" controls playsinline loop muted></video>`;
       else if (/\.(gif|webp|png|jpe?g)$/i.test(f)) media += `<img src="${u}">`;
       else media += `<a href="${u}" target="_blank">${esc(f)}</a>`;
     }
+    const o = j.order, q = o.quality || "draft";
     d.innerHTML = `
-      <div class="t">${esc(j.order.title)}</div>
-      <div class="s ${j.status}">${STATUS[j.status]||j.status}${el!=null?` · ${el}秒`:""}${j.error?"\n"+esc(j.error):""}</div>
+      <div class="t">${esc(o.title)}</div>
+      <div class="s ${j.status}">${STATUS[j.status]||j.status}${elTxt}${j.error?"\n"+esc(j.error):""}</div>
       ${media}
-      <div class="pill">${esc(j.order.aspect)} · ${j.order.seconds}秒 · seed ${j.params?.SEED ?? "-"} · ${esc(j.id)}</div>
-      <div class="acts">
-        ${(j.files||[]).filter(f=>/\.(mp4|webm|mov|gif)$/i.test(f)).map(f=>`<a href="/files/${encodeURIComponent(f)}" download><button class="ghost">保存</button></a>`).join("")}
-        <button class="ghost" data-act="again">同じ内容で再発注</button>
+      ${o.image ? `<img class="src" src="/uploads/${encodeURIComponent(o.image)}" title="1コマ目の画像" style="max-width:70px">` : ""}
+      <div class="pill">${QUALITY[q]||q} · ${esc(o.aspect)} · ${o.seconds}秒 · ${j.params ? j.params.WIDTH+"×"+j.params.HEIGHT+" · seed "+j.params.SEED : ""}</div>
+      <div class="acts" style="flex-wrap:wrap">
+        ${(j.files||[]).filter(f=>/\.(mp4|webm|mov|mkv|gif)$/i.test(f)).map(f=>`<a href="/files/${encodeURIComponent(f)}" download><button class="ghost">保存</button></a>`).join("")}
+        ${j.status==="done" && q==="draft" ? `<button data-act="hq" title="同じ内容を720pで作り直します（解像度が変わるので構図は少し変わることがあります）">本番画質で作る</button>` : ""}
+        <button class="ghost" data-act="again">別シードで再発注</button>
         <button class="ghost" data-act="edit">チャットで直す</button>
       </div>`;
-    d.querySelector('[data-act=again]').onclick = async () => { await api("/api/order", { order:{...j.order, seed:null} }); refreshJobs(); };
+    const on = (a, fn) => { const b = d.querySelector(`[data-act=${a}]`); if (b) b.onclick = async () => { b.disabled = true; try { await fn(); } catch(err){ addMsg("sys","⚠️ "+err.message); } refreshJobs(); }; };
+    on("hq", () => api("/api/order", { order:{ ...o, quality:"standard", seed:j.params?.SEED ?? o.seed } }));
+    on("again", () => api("/api/order", { order:{ ...o, seed:null } }));
     d.querySelector('[data-act=edit]').onclick = () => {
-      $("#input").value = `「${j.order.title}」（prompt: ${j.order.prompt}）を修正したい：`; $("#input").focus();
+      $("#input").value = `「${o.title}」（prompt: ${o.prompt}）を修正したい：`; $("#input").focus();
     };
     $("#jobList").appendChild(d);
   }
@@ -174,13 +243,13 @@ async function refreshJobs(){
 
 async function refreshStatus(){
   try {
-    const s = await api("/api/status");
+    const s = await api("/api/status"); SV = s;
     $("#llmDot").className = "dot " + (s.llm_ok ? "ok" : "ng"); $("#llmName").textContent = s.llm_model;
     $("#beDot").className = "dot " + (s.backend_ok ? "ok" : "ng"); $("#beName").textContent = s.backend + (s.queue ? ` (待ち${s.queue})` : "");
   } catch {}
 }
 
-render(); refreshJobs(); refreshStatus();
+refreshStatus().then(render); refreshJobs();
 setInterval(refreshJobs, 3000); setInterval(refreshStatus, 15000);
 </script>
 </body>
