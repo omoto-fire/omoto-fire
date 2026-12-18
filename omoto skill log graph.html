@@ -235,6 +235,35 @@
   #tab-charts .none{color:#666666;font-size:12px;padding:12px 0;text-align:center;}
   #bizTip{position:fixed;z-index:1000;pointer-events:none;background:#191919;color:#ffffff;font-size:12px;line-height:1.5;padding:6px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;max-width:220px;}
   @media (max-width:420px){ #tab-charts .kpi .v{font-size:18px;} }
+
+  /* ---------- グラフ中心の見た目（ドット絵をやめる） ---------- */
+  body{background-image:none !important;}
+  .pixel, header.top .title, #loading, .toast{font-family:'Zen Kaku Gothic New',sans-serif !important;letter-spacing:0 !important;}
+  header.top .title{font-size:16px !important;font-weight:900;color:var(--cream) !important;}
+  .toast{font-size:13px !important;font-weight:700;}
+  #lcSleep{display:none !important;}
+  .emp-card canvas, .detail-head canvas{image-rendering:auto !important;}
+  /* ---------- 新機能 ---------- */
+  #tab-charts .kpi .d{font-size:11px;color:#444444;margin-top:2px;}
+  #tab-charts .hb .mv{font-size:10px;color:#444444;font-family:'JetBrains Mono',monospace;margin-left:4px;}
+  #tab-charts .fc{position:relative;height:22px;background:#eef0f4;border-radius:4px;margin:8px 0 4px;}
+  #tab-charts .fc .now{position:absolute;left:0;top:0;bottom:0;background:#257de0;border-radius:4px 0 0 4px;}
+  #tab-charts .fc .proj{position:absolute;left:0;top:0;bottom:0;border:2px dashed #257de0;border-radius:4px;background:transparent;}
+  #tab-charts .fc .prev{position:absolute;top:-4px;bottom:-4px;width:2px;background:#191919;}
+  #tab-charts .fcl{display:flex;justify-content:space-between;font-size:11px;color:#444444;flex-wrap:wrap;gap:4px;}
+  #tab-charts .fcl b{color:#191919;font-family:'JetBrains Mono',monospace;}
+  #tab-charts select.rsel{width:100%;padding:8px;border:1px solid #c9ced9;border-radius:8px;background:#ffffff;color:#191919;font-size:14px;margin-bottom:12px;}
+  #tab-charts .rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;}
+  #tab-charts .rgrid div{border:1px solid #e6e8ee;border-radius:8px;padding:8px 10px;}
+  #tab-charts .rgrid .k{font-size:11px;color:#666666;}
+  #tab-charts .rgrid .v{font-size:16px;font-weight:700;color:#191919;}
+  #tab-charts .printbtn{width:100%;margin-top:12px;padding:10px;border:1px solid #2370cd;color:#2370cd;background:#ffffff;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;}
+  @media print{
+    body{background:#ffffff !important;padding:0 !important;}
+    header.top, nav.tabs, #bizKpis, #tab-charts .biz:not(#bizReportCard), .printbtn, select.rsel, details, #bizTip{display:none !important;}
+    section{display:none !important;} #tab-charts{display:block !important;}
+    #bizReportCard{border:none !important;}
+  }
 </style>
 </head>
 <body>
@@ -335,8 +364,8 @@
   </header>
 
   <nav class="tabs">
-    <button data-tab="roster" class="active">一覧</button>
-    <button data-tab="charts">グラフ</button>
+    <button data-tab="charts" class="active">グラフ</button>
+    <button data-tab="roster">一覧</button>
     <button data-tab="mission">役職</button>
     <button data-tab="input">記録</button>
     <button data-tab="pcount">P数</button>
@@ -347,7 +376,7 @@
     <button data-tab="settings">設定</button>
   </nav>
 
-  <section id="tab-roster" class="active">
+  <section id="tab-roster">
     <div class="card miss-card" id="noukiAlert"></div>
     <div class="card" id="noukiMeter"></div>
     <div class="card">
@@ -376,8 +405,13 @@
   </section>
 
 
-  <section id="tab-charts">
+  <section id="tab-charts" class="active">
     <div class="kpis" id="bizKpis"></div>
+    <div class="biz">
+      <h3>今月の着地見込み</h3>
+      <p class="sub">今のペースで月末までいくと何Pになるか（先月の実績と比べる）</p>
+      <div id="bizForecast"></div>
+    </div>
     <div class="biz">
       <h3>今年の貢献度ランキング</h3>
       <p class="sub">1月1日からの累計。全員の合計を100%とした割合（一覧の「累計」と同じ数字）</p>
@@ -402,6 +436,12 @@
       <h3>今月の納期（2日分）達成率</h3>
       <p class="sub">日直がチェックした日のうち、達成できた日の割合</p>
       <div id="bizNouki"></div>
+    </div>
+    <div class="biz" id="bizReportCard">
+      <h3>個人レポート（面談シート）</h3>
+      <p class="sub">面談や賞与の話の前に、1人分をまとめて見られます。印刷・PDF保存もできます</p>
+      <select class="rsel" id="bizReportSel"></select>
+      <div id="bizReport"></div>
     </div>
   </section>
   <section id="tab-mission">
@@ -1081,6 +1121,19 @@ const BUILD = { slim:[0.8,1], big:[1.2,1], bigS:[1.1,1], tallSlim:[0.82,1.12], s
 
 // 体型の違いを出すため、いったん別のキャンバスに描いてから横幅・身長を変えて貼り付ける
 function drawAvatar(canvas, name, team, job, badge, scale, hearts){
+  // ドット絵をやめ、チーム色の丸に名前の1文字目を出すシンプルなアイコン
+  const size = (scale||6) >= 9 ? 72 : 52, r = window.devicePixelRatio || 2;
+  canvas.width = size*r; canvas.height = size*r;
+  canvas.style.width = size+'px'; canvas.style.height = size+'px';
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(r,0,0,r,0,0); ctx.clearRect(0,0,size,size);
+  ctx.fillStyle = ({A:'#257de0', B:'#f47230'})[team] || '#8a8f99';
+  ctx.beginPath(); ctx.arc(size/2, size/2, size/2-1, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.font = '700 '+Math.round(size*0.42)+"px 'Zen Kaku Gothic New',sans-serif";
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText((name||'?').slice(0,1), size/2, size/2+1);
+}
+function drawAvatarPixelOld(canvas, name, team, job, badge, scale, hearts){
   scale = scale || 6;
   const off = document.createElement('canvas');
   drawAvatarBase(off, name, team, job, badge, scale, hearts);
@@ -1901,6 +1954,101 @@ function renderCharts(){
 
   bizHBars($('#bizNouki'), noukiRows, {color:BIZ_ONE, max:100, tipLabel:'達成率'});
   if(!noukiRows.length) $('#bizNouki').innerHTML = '<div class="none">今月の納期チェックはまだありません</div>';
+  try{ renderBizExtras(); }catch(e){ console.error('bizExtras', e); }
+}
+
+// ---------- 新機能：先月比・着地見込み・個人レポート ----------
+function bizPrevMonth(mk){ const d = new Date(mk+'-01T00:00:00'); d.setMonth(d.getMonth()-1); return localISO(d).slice(0,7); }
+function bizRankMap(list){ const m={}; list.forEach((r,i)=> m[r.name]=i+1); return m; }
+function bizMove(now, before){
+  if(!before) return '<span class="mv">new</span>';
+  const d = before - now;
+  return d>0 ? `<span class="mv">▲${d}</span>` : d<0 ? `<span class="mv">▼${-d}</span>` : '<span class="mv">→</span>';
+}
+function bizMonthShare(name, mk){
+  let t=0, m=0; allPdailyFlat().forEach(e=>{ if(e.date.slice(0,7)!==mk) return; t+=e.amount||0; if(e.employeeName===name) m+=e.amount||0; });
+  return t ? m/t*100 : null;
+}
+function renderBizExtras(){
+  const all = allPdailyFlat();
+  const today = todayStr(), month = today.slice(0,7), prev = bizPrevMonth(month), dom = Number(today.slice(8));
+  const pOf = (filter)=> all.filter(filter).reduce((s,e)=> s+(e.p||0), 0);
+  const daysOf = (mk)=> new Set(all.filter(e=>e.date.slice(0,7)===mk).map(e=>e.date)).size;
+  const curP = pOf(e=> e.date.slice(0,7)===month);
+  const prevSameP = pOf(e=> e.date.slice(0,7)===prev && Number(e.date.slice(8))<=dom);
+  const prevP = pOf(e=> e.date.slice(0,7)===prev);
+  // KPIに先月同日比
+  const kv = $$('#bizKpis .kpi');
+  if(kv[1]){
+    const pct = prevSameP ? Math.round((curP/prevSameP-1)*100) : null;
+    kv[1].insertAdjacentHTML('beforeend', `<div class="d">${pct===null?'先月の記録なし': '先月の同じ日まで比 '+(pct>=0?'▲':'▼')+Math.abs(pct)+'%'}</div>`);
+  }
+  // 着地見込み
+  const fEl = $('#bizForecast');
+  const curDays = daysOf(month), prevDays = daysOf(prev);
+  if(!curDays || !prevDays){ fEl.innerHTML = '<div class="none">先月と今月の記録がそろうと表示されます</div>'; }
+  else{
+    const perDay = curP / curDays;
+    const proj = Math.round(perDay * prevDays);
+    const top = Math.max(proj, prevP, curP) * 1.1;
+    const pct = Math.round((proj/prevP-1)*100);
+    fEl.innerHTML = `<div class="fc" data-tip="今の実績：${curP}P<br>月末の見込み：${proj}P<br>先月の実績：${prevP}P">
+        <div class="proj" style="width:${proj/top*100}%"></div><div class="now" style="width:${curP/top*100}%"></div>
+        <div class="prev" style="left:${prevP/top*100}%"></div></div>
+      <div class="fcl"><span>■ 今の実績 <b>${curP}P</b></span><span>┅ 見込み <b>${proj}P</b></span><span>| 先月 <b>${prevP}P</b></span></div>
+      <p class="sub" style="margin:8px 0 0;color:#444444;">1日あたり平均${perDay.toFixed(1)}Pで、先月と同じ${prevDays}日働くと先月比 ${pct>=0?'▲':'▼'}${Math.abs(pct)}% の見込みです（今月は${curDays}日分の記録）。</p>`;
+  }
+  // ランキングの順位変動（今月：先月の順位と比べる／今年：先月末時点と比べる）
+  const monNow = bizShares(all.filter(e=>e.date.slice(0,7)===month));
+  const monBefore = bizRankMap(bizShares(all.filter(e=>e.date.slice(0,7)===prev)));
+  $$('#bizMonth .hb').forEach((row,i)=>{ const r = monNow[i]; if(r) row.querySelector('.nm').insertAdjacentHTML('beforeend', bizMove(i+1, monBefore[r.name])); });
+  const year = today.slice(0,4);
+  const yNow = bizShares(all.filter(e=>e.date.slice(0,4)===year));
+  const yBefore = bizRankMap(bizShares(all.filter(e=>e.date.slice(0,4)===year && e.date.slice(0,7)<month)));
+  $$('#bizYear .hb').forEach((row,i)=>{ const r = yNow[i]; if(r) row.querySelector('.nm').insertAdjacentHTML('beforeend', bizMove(i+1, yBefore[r.name])); });
+  renderBizReport();
+}
+let bizReportId = null;
+function renderBizReport(){
+  const sel = $('#bizReportSel'); if(!sel) return;
+  const list = employees.filter(e=>!e.partTime);
+  if(!list.length){ $('#bizReport').innerHTML = '<div class="none">社員が登録されていません</div>'; return; }
+  if(!bizReportId || !list.find(e=>e.id===bizReportId)) bizReportId = list[0].id;
+  sel.innerHTML = list.map(e=>`<option value="${e.id}" ${e.id===bizReportId?'selected':''}>${escapeHtml(e.name)}（${e.team}チーム）</option>`).join('');
+  sel.onchange = ()=>{ bizReportId = sel.value; renderBizReport(); };
+  const emp = list.find(e=>e.id===bizReportId);
+  const all = allPdailyFlat(), today = todayStr(), year = today.slice(0,4), month = today.slice(0,7);
+  const yr = bizShares(all.filter(e=>e.date.slice(0,4)===year));
+  const rank = yr.findIndex(r=>r.name===emp.name)+1;
+  const jb = currentJob(emp);
+  let ok=0, n=0; Object.keys(noukiByDate).forEach(ds=>{ if(ds.slice(0,7)!==month) return; const c=((noukiByDate[ds]||{}).checks||{})[emp.id]; if(c===true){ok++;n++;} else if(c===false) n++; });
+  const cats = categoryAverages(emp.id, 30);
+  const scored = CATS.filter(c=> cats[c.key]>0).sort((a,b)=> cats[b.key]-cats[a.key]);
+  const months = [...new Set(all.filter(e=>e.date.slice(0,4)===year).map(e=>e.date.slice(0,7)))].sort();
+  const ms = months.map(mk=>({mk, v: bizMonthShare(emp.name, mk)}));
+  const vmax = bizNiceMax(Math.max(1, ...ms.map(x=>x.v||0)));
+  let h = `<div class="rgrid">
+      <div><div class="k">今年の順位</div><div class="v">${rank? rank+'位 / '+yr.length+'人':'－'}</div></div>
+      <div><div class="k">今年の累計</div><div class="v">${ratioYear(emp.name) ?? '－'}%</div></div>
+      <div><div class="k">レベル</div><div class="v">Lv.${jb.lv}（${jb.exp} EXP）</div></div>
+      <div><div class="k">今月の納期達成</div><div class="v">${n? Math.round(ok/n*100)+'%（'+ok+'/'+n+'日）':'－'}</div></div>
+      <div><div class="k">強み（直近30日）</div><div class="v">${scored[0]? scored[0].label:'記録なし'}</div></div>
+      <div><div class="k">伸ばしたいところ</div><div class="v">${scored.length>1? scored[scored.length-1].label:'記録なし'}</div></div>
+    </div>
+    <div style="font-size:12px;font-weight:700;color:#191919;margin-bottom:4px;">月ごとの貢献度（その月の全体を100%）</div>`;
+  if(!ms.length) h += '<div class="none">まだ記録がありません</div>';
+  else{
+    ms.forEach(x=>{
+      const lab = Number(x.mk.slice(5))+'月', v = x.v||0;
+      h += `<div class="hb" data-tip="${lab}<br>${escapeHtml(emp.name)}：${v.toFixed(1)}%"><div class="nm">${lab}</div>
+        <div class="track"><div class="bar" style="width:${v/vmax*100}%;background:#257de0"></div></div><div class="val">${v.toFixed(1)}%</div></div>`;
+    });
+    h += `<div class="axis"><span></span><div class="ticks">${[0,1,2,3,4].map(k=>`<span>${Math.round(vmax*k/4)}</span>`).join('')}</div><span>%</span></div>`;
+    h += bizTable(['月','貢献度'], ms.map(x=>[Number(x.mk.slice(5))+'月', (x.v||0).toFixed(1)+'%']));
+  }
+  h += `<button class="printbtn" id="bizPrint">このレポートを印刷・PDF保存</button>`;
+  $('#bizReport').innerHTML = h;
+  $('#bizPrint').onclick = ()=> window.print();
 }
 (function bizTipSetup(){
   let tip = null;
