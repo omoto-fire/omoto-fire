@@ -1,0 +1,2153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="育成ログ">
+<title>大本鉄筋 育成ログ（グラフ版）</title>
+<link rel="apple-touch-icon" href="skilllog-icon-180.png">
+<link rel="icon" type="image/png" href="skilllog-icon-540.png">
+<meta name="theme-color" content="#171b24">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#171b24;
+    --panel:#212734;
+    --panel-2:#2a3140;
+    --line:#3a4356;
+    --steel:#5b6b85;
+    --amber:#f5a623;
+    --amber-dim:#8a611c;
+    --cream:#ece7d8;
+    --dim:#8b93a7;
+    --xp:#7ec850;
+    --teamA:#4d8fd6;
+    --teamB:#e0672c;
+    --teamP:#9a8fae;
+    --gold:#ffd166;
+    --danger:#e2564f;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--cream);font-family:'Zen Kaku Gothic New',sans-serif;-webkit-tap-highlight-color:transparent;}
+  body{padding-bottom:70px;min-height:100vh;background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:26px 26px; background-position:-1px -1px; background-attachment:fixed;
+    background-color:var(--bg);
+  }
+  .pixel{font-family:'Press Start 2P',monospace;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  #loading{position:fixed;inset:0;z-index:999;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:24px;background:var(--bg);color:var(--amber);font-family:'Press Start 2P',monospace;font-size:11px;letter-spacing:1px;}
+  #loading[hidden]{display:none;}
+  #loadChart{width:100%;max-width:340px;font-family:'Zen Kaku Gothic New',sans-serif;letter-spacing:0;color:var(--cream);text-align:left;}
+  #loadChart .lc-title{font-size:12px;font-weight:700;color:var(--amber);margin-bottom:8px;text-align:center;}
+  #loadChart .lc-row{display:grid;grid-template-columns:52px 1fr 44px;align-items:center;gap:6px;margin:4px 0;font-size:12px;}
+  #loadChart .lc-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #loadChart .lc-track{height:12px;background:#111522;border:1px solid var(--line);border-radius:3px;overflow:hidden;}
+  #loadChart .lc-bar{height:100%;width:0;transition:width .7s ease-out;}
+  #loadChart .lc-val{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);text-align:right;}
+  #lcSleep{display:block;margin:6px auto 4px;width:224px;height:133px;image-rendering:pixelated;image-rendering:crisp-edges;animation:lcBreath 2.4s ease-in-out infinite;}
+  @keyframes lcBreath{0%,100%{transform:translateY(0)}50%{transform:translateY(2px)}}
+  #loadChart .lc-zzz{font-size:12px;color:var(--dim);text-align:center;}
+  #loading .sub{font-family:'Zen Kaku Gothic New',sans-serif;font-size:12px;color:var(--dim);letter-spacing:0;line-height:1.7;max-width:320px;white-space:pre-line;}
+  #app{max-width:720px;margin:0 auto;padding:14px 12px 0;}
+  header.top{display:flex;align-items:center;justify-content:space-between;padding:10px 4px 14px;border-bottom:2px dashed var(--line);margin-bottom:14px;}
+  header.top .title{font-family:'Press Start 2P',monospace;font-size:12px;line-height:1.8;color:var(--amber);letter-spacing:.5px;}
+  header.top .title span{display:block;font-family:'Zen Kaku Gothic New',sans-serif;font-size:11px;color:var(--dim);letter-spacing:2px;margin-top:2px;}
+  .bossbtn{background:var(--panel-2);border:1px solid var(--line);color:var(--cream);padding:7px 10px;border-radius:8px;font-size:12px;display:flex;gap:6px;align-items:center;cursor:pointer;}
+  .bossbtn.on{background:var(--amber);color:#1a1300;border-color:var(--amber);font-weight:700;}
+
+  nav.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid var(--line);}
+  nav.tabs button{flex:0 0 auto;background:none;border:none;color:var(--dim);font-size:13px;font-weight:700;padding:8px 12px;border-radius:8px 8px 0 0;cursor:pointer;}
+  nav.tabs button.active{color:var(--amber);background:var(--panel);border-bottom:3px solid var(--amber);}
+
+  section{display:none;}
+  section.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:12px;}
+  .card h2{margin:0 0 10px;font-size:14px;color:var(--amber);letter-spacing:.5px;display:flex;align-items:center;gap:6px;}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:24px 8px;}
+
+  .roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;}
+  .emp-card{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:8px 6px 10px;text-align:center;cursor:pointer;position:relative;transition:transform .12s;}
+  .emp-card:active{transform:scale(.96);}
+  .emp-card canvas{image-rendering:pixelated;display:block;margin:0 auto 6px;max-width:100%;height:auto;}
+  .emp-card .nm{font-size:12px;font-weight:700;color:var(--cream);}
+  .emp-card .lv{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--amber);margin-top:2px;}
+  .emp-card .team-dot{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;}
+  .xpbar{height:5px;background:#111522;border-radius:3px;overflow:hidden;margin-top:5px;}
+  .xpbar i{display:block;height:100%;background:linear-gradient(90deg,var(--xp),#a6e07f);}
+  .ladder{display:flex;flex-direction:column;gap:4px;}
+  .rung{display:grid;grid-template-columns:26px 44px 1fr auto;align-items:center;gap:6px;background:#111522;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px;color:var(--dim);}
+  .rung .lvn{font-family:'JetBrains Mono',monospace;font-size:11px;}
+  .rung .need{font-family:'JetBrains Mono',monospace;font-size:10px;}
+  .rung.done{color:var(--cream);}
+  .rung.now{color:#1a1300;background:var(--amber);border-color:var(--amber);font-weight:700;}
+  .tonext{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--dim);margin-top:3px;}
+  .ratio-badge{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:700;
+    color:#1a1300;background:var(--amber);padding:1px 7px;border-radius:7px;margin:-2px 0 4px;}
+  .detail-head .ratio-badge{margin:4px 0 0;}
+  .ratio-row{display:flex;justify-content:center;gap:4px;flex-wrap:wrap;margin:-2px 0 4px;}
+  .ratio-row .ratio-badge{margin:0;padding:1px 5px;}
+  .ratio-badge.tot{background:var(--xp);color:#0f1a08;}
+
+  select,input[type=text],input[type=date],input[type=number],textarea{
+    width:100%;background:#111522;border:1px solid var(--line);color:var(--cream);
+    padding:10px;border-radius:8px;font-size:14px;font-family:'Zen Kaku Gothic New',sans-serif;
+  }
+  label.f{display:block;font-size:12px;color:var(--dim);margin:10px 0 5px;}
+  .btn{background:var(--amber);color:#1a1300;border:none;padding:11px 16px;border-radius:8px;font-weight:700;font-size:14px;cursor:pointer;width:100%;margin-top:14px;}
+  .btn.secondary{background:var(--panel-2);color:var(--cream);border:1px solid var(--line);}
+  .btn.danger{background:var(--danger);color:#2a0805;}
+  .btn:disabled{opacity:.5;}
+
+  .score-row{display:flex;align-items:center;justify-content:space-between;background:#111522;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;}
+  .score-row .lbl{font-size:13px;}
+  .score-row .stars{display:flex;gap:4px;}
+  .score-row .stars button{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);background:#171b24;color:var(--dim);font-size:13px;font-weight:700;cursor:pointer;}
+  .score-row .stars button.sel{background:var(--amber);color:#1a1300;border-color:var(--amber);}
+
+  .backbtn{background:none;border:none;color:var(--dim);font-size:13px;margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:4px;}
+
+  .detail-head{display:flex;gap:14px;align-items:center;}
+  .detail-head canvas{image-rendering:pixelated;}
+  .detail-head .meta .nm{font-size:16px;font-weight:900;}
+  .detail-head .meta .lv{font-family:'JetBrains Mono',monospace;color:var(--amber);font-size:13px;margin-top:2px;}
+  .detail-head .meta .team{font-size:11px;color:var(--dim);margin-top:2px;}
+
+  .log-item{border-left:3px solid var(--amber-dim);padding:6px 0 6px 10px;margin-bottom:8px;}
+  .log-item .d{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--dim);}
+  .log-item .tags{font-size:12px;margin:3px 0;color:var(--cream);}
+  .log-item .note{font-size:12px;color:var(--dim);font-style:italic;}
+
+  .pinbox{position:fixed;inset:0;background:rgba(10,12,18,.85);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .pinbox .inner{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:280px;width:100%;text-align:center;}
+  .pinbox .inner h3{margin:0 0 10px;font-size:14px;color:var(--amber);}
+
+  .emplist-row{display:flex;gap:8px;align-items:center;background:#111522;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;}
+  .emplist-row input[type=text]{flex:1;}
+  .emplist-row select{width:auto;flex:0 0 100px;}
+  .emplist-row button{background:var(--danger);color:#fff;border:none;border-radius:6px;width:32px;height:32px;font-size:14px;cursor:pointer;}
+
+  .price-block{border:1px solid var(--line);border-radius:12px;padding:14px 12px;margin-bottom:12px;background:#141926;}
+  .price-block .pb-name{font-weight:900;font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:4px;}
+  .price-block .pb-name .dot{width:9px;height:9px;border-radius:50%;}
+  .price-row{display:grid;grid-template-columns:1.2fr 1fr 84px 30px;gap:8px;margin-top:10px;align-items:end;}
+  .price-row .pfield label{display:block;font-size:10px;color:var(--dim);margin-bottom:4px;}
+  .price-row input{padding:9px 8px;font-size:13px;border-radius:8px;}
+  .price-row input[data-f="price"]{color:var(--amber);font-weight:700;text-align:right;}
+  .price-row button{background:none;border:none;color:var(--danger);height:36px;font-size:15px;cursor:pointer;}
+  .price-addbtn{margin-top:10px;background:var(--panel-2);color:var(--cream);border:1px dashed var(--line);border-radius:8px;padding:8px;font-size:12px;width:100%;cursor:pointer;}
+
+
+  .miss-card{border-color:var(--danger);background:linear-gradient(180deg,#2c1f24,#221c26);}
+  .miss-card.ok{border-color:var(--xp);background:var(--panel);}
+  .miss-chips{display:flex;flex-wrap:wrap;gap:6px;}
+  .miss-chip{background:#111522;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;}
+  .miss-chip b{color:var(--danger);font-family:'JetBrains Mono',monospace;margin-left:4px;}
+  .meter-big{display:flex;align-items:baseline;gap:8px;margin:2px 0 8px;}
+  .meter-big .num{font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:700;color:var(--cream);}
+  .meter-big .den{font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--dim);}
+  .meter-big .pc{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;}
+  .meter{height:16px;background:#111522;border:1px solid var(--line);border-radius:9px;overflow:hidden;}
+  .meter i{display:block;height:100%;transition:width .4s;}
+  .who{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+  .who span{font-size:12px;padding:3px 8px;border-radius:6px;background:#111522;border:1px solid var(--line);}
+  .who span.y{color:var(--xp);border-color:#3f5f2f;}
+  .who span.n{color:var(--danger);border-color:#5f2f2f;}
+  .week7{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;}
+  .week7 div{text-align:center;font-size:10px;color:var(--dim);}
+  .week7 .bar{height:34px;background:#111522;border:1px solid var(--line);border-radius:4px;display:flex;align-items:flex-end;overflow:hidden;margin-bottom:3px;}
+  .week7 .bar i{display:block;width:100%;}
+  .nk-head{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .nk-list{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;}
+  .nk-item{display:flex;align-items:center;gap:8px;background:#111522;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px;cursor:pointer;user-select:none;}
+  .nk-item input{width:22px;height:22px;accent-color:var(--xp);margin:0;flex:0 0 auto;}
+  .nk-item.on{border-color:var(--xp);background:#18241a;}
+  .role-card .holder{font-size:12px;color:var(--dim);font-weight:400;margin-left:auto;}
+  .role-prog{display:flex;align-items:center;gap:8px;margin:2px 0 10px;}
+  .role-prog .meter{flex:1;height:10px;}
+  .role-prog b{font-family:'JetBrains Mono',monospace;font-size:13px;}
+  .when-h{font-size:11px;color:var(--amber);letter-spacing:1px;margin:10px 0 4px;font-weight:700;}
+  .ms-item{display:flex;align-items:flex-start;gap:10px;background:#111522;border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:6px;font-size:14px;line-height:1.5;cursor:pointer;user-select:none;}
+  .ms-item input{width:22px;height:22px;accent-color:var(--xp);margin:0;flex:0 0 auto;}
+  .ms-item.on{border-color:var(--xp);background:#18241a;color:var(--dim);text-decoration:line-through;}
+  .ms-week{font-size:11px;color:var(--dim);margin-top:8px;}
+  .role-edit{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:#141926;}
+  .role-edit .rl{font-weight:900;margin-bottom:6px;}
+  .skill-wrap{overflow-x:auto;}
+  table.skill{border-collapse:collapse;width:100%;font-size:12px;}
+  table.skill th, table.skill td{border:1px solid var(--line);padding:6px 4px;text-align:center;white-space:nowrap;}
+  table.skill th{color:var(--dim);font-weight:700;background:#141926;}
+  table.skill td.nm{text-align:left;font-weight:700;color:var(--cream);position:sticky;left:0;background:var(--panel);}
+  table.skill td.cell{cursor:pointer;color:var(--gold);min-width:44px;}
+  table.skill td.cell.z{color:#3a4356;}
+  table.skill tr.sum td{font-size:11px;color:var(--dim);}
+  table.skill tr.sum td.warn{color:var(--danger);font-weight:700;}
+  .radarwrap,.chartwrap{display:flex;justify-content:center;margin:8px 0;}
+
+  .legend{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--dim);margin-top:4px;}
+  .legend .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:middle;}
+
+  .toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--gold);color:#241900;font-family:'Press Start 2P',monospace;font-size:10px;padding:12px 16px;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:60;text-align:center;line-height:1.6;}
+
+  /* ---------- グラフ（企業向けレポート表示） ---------- */
+  #tab-charts .biz{background:#ffffff;color:#191919;border:1px solid #d9dde5;border-radius:var(--radius);padding:16px 16px 12px;margin-bottom:12px;font-family:'Zen Kaku Gothic New',sans-serif;}
+  #tab-charts .biz h3{margin:0 0 2px;font-size:15px;font-weight:700;color:#191919;}
+  #tab-charts .biz .sub{margin:0 0 12px;font-size:11px;color:#666666;}
+  #tab-charts .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}
+  #tab-charts .kpi{background:#ffffff;border:1px solid #d9dde5;border-radius:var(--radius);padding:10px 12px;}
+  #tab-charts .kpi .k{font-size:11px;color:#666666;}
+  #tab-charts .kpi .v{font-size:22px;font-weight:700;color:#191919;font-family:'JetBrains Mono',monospace;line-height:1.3;}
+  #tab-charts .kpi .v small{font-size:12px;font-weight:500;color:#666666;margin-left:2px;}
+  #tab-charts .legend{display:flex;gap:14px;font-size:11px;color:#444444;margin:0 0 10px;}
+  #tab-charts .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+  #tab-charts .hb{display:grid;grid-template-columns:64px 1fr 48px;align-items:center;gap:8px;margin:0;padding:3px 0;font-size:12px;}
+  #tab-charts .hb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#191919;}
+  #tab-charts .hb .rk{color:#666666;font-family:'JetBrains Mono',monospace;font-size:10px;margin-right:4px;}
+  #tab-charts .hb .track{position:relative;height:14px;background-image:linear-gradient(90deg,#e6e8ee 1px,transparent 1px);background-size:25% 100%;border-left:1px solid #b9bfcc;}
+  #tab-charts .hb .bar{height:100%;border-radius:0 4px 4px 0;min-width:2px;}
+  #tab-charts .hb .val{font-family:'JetBrains Mono',monospace;font-size:11px;color:#191919;text-align:right;}
+  #tab-charts .axis{display:grid;grid-template-columns:64px 1fr 48px;gap:8px;font-size:10px;color:#666666;font-family:'JetBrains Mono',monospace;margin-top:2px;}
+  #tab-charts .axis .ticks{display:flex;justify-content:space-between;}
+  #tab-charts .sb{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:8px;padding:3px 0;font-size:12px;}
+  #tab-charts .sb .seg{display:flex;gap:2px;height:20px;}
+  #tab-charts .sb .seg div{height:100%;color:#ffffff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;}
+  #tab-charts .sb .seg div:first-child{border-radius:4px 0 0 4px;}
+  #tab-charts .sb .seg div:last-child{border-radius:0 4px 4px 0;}
+  #tab-charts .vb{display:flex;align-items:flex-end;gap:4px;height:150px;border-bottom:1px solid #b9bfcc;background-image:linear-gradient(0deg,#e6e8ee 1px,transparent 1px);background-size:100% 25%;padding-top:16px;}
+  #tab-charts .vb .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;position:relative;}
+  #tab-charts .vb .col .bar{width:70%;max-width:26px;border-radius:4px 4px 0 0;min-height:2px;}
+  #tab-charts .vb .col .lab{position:absolute;font-size:10px;color:#191919;font-family:'JetBrains Mono',monospace;transform:translateY(-14px);}
+  #tab-charts .vx{display:flex;gap:4px;font-size:9px;color:#666666;font-family:'JetBrains Mono',monospace;margin-top:3px;}
+  #tab-charts .vx span{flex:1;text-align:center;}
+  #tab-charts [data-tip]{cursor:pointer;}
+  #tab-charts details{margin-top:10px;font-size:12px;color:#444444;}
+  #tab-charts details summary{cursor:pointer;color:#2370cd;}
+  #tab-charts table{width:100%;border-collapse:collapse;margin-top:6px;font-size:12px;color:#191919;}
+  #tab-charts th,#tab-charts td{border-bottom:1px solid #e6e8ee;padding:4px 6px;text-align:left;}
+  #tab-charts td.n,#tab-charts th.n{text-align:right;font-family:'JetBrains Mono',monospace;}
+  #tab-charts .none{color:#666666;font-size:12px;padding:12px 0;text-align:center;}
+  #bizTip{position:fixed;z-index:1000;pointer-events:none;background:#191919;color:#ffffff;font-size:12px;line-height:1.5;padding:6px 9px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.3);display:none;max-width:220px;}
+  @media (max-width:420px){ #tab-charts .kpi .v{font-size:18px;} }
+</style>
+</head>
+<body>
+<div id="loading">LOADING...<div id="loadChart"></div><div class="sub" id="loadingSub"></div></div>
+<script>
+// これは type="module" ではない、独立した監視スクリプト。
+// Firebase側のimport自体が失敗した場合でも、こちらは必ず動作して状況を表示する。
+// 読み込み中に、前回保存しておいた「前日の個人pt」を棒グラフで表示する。
+// 前日が休み（前日の記録がない）と分かっている場合は、寝ているドット絵を表示する。
+(function(){
+  try{
+    var c = JSON.parse(localStorage.getItem('skilllog_loadChart')||'null');
+    var box = document.getElementById('loadChart');
+    if(!c || !box) return;
+    if(!c.days && c.date){ var o = {}; o[c.date] = c.items||[]; c = {savedAt:c.date, days:o}; } // 旧形式
+    var p2 = function(n){ return (n<10?'0':'')+n; };
+    var iso = function(d){ return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()); };
+    var now = new Date(), today = iso(now);
+    var yd = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1), yest = iso(yd);
+    var W = ['日','月','火','水','木','金','土'];
+    var label = function(ds){ var d = new Date(ds+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'('+W[d.getDay()]+')'; };
+    var days = c.days||{};
+    var show = null;
+    if(days[yest] && days[yest].length) show = yest;
+    else if(c.savedAt >= today){
+      // 今日保存したデータに前日の記録がない → 前日は休み
+      box.innerHTML = '<div class="lc-title">'+label(yest)+' はお休み</div><canvas id="lcSleep" width="32" height="19"></canvas><div class="lc-zzz">ぐっすり休んで、今日もがんばろう</div>';
+      drawSleep(document.getElementById('lcSleep'));
+      return;
+    } else {
+      var ks = Object.keys(days).filter(function(k){ return k<today && days[k].length; }).sort();
+      if(ks.length) show = ks[ks.length-1];
+    }
+    if(!show) return;
+    var items = days[show];
+    var COL = {A:'#4d8fd6', B:'#e0672c', P:'#9a8fae'};
+    var max = Math.max.apply(null, items.map(function(x){return x.pt;})) || 1;
+    var html = '<div class="lc-title">'+label(show)+' の貢献度pt</div>';
+    items.forEach(function(x){
+      var nm = String(x.name).replace(/[&<>"]/g,'');
+      html += '<div class="lc-row"><span class="lc-name">'+nm+'</span><div class="lc-track"><div class="lc-bar" data-w="'+(x.pt/max*100).toFixed(1)+'" style="background:'+(COL[x.team]||'#f5a623')+'"></div></div><span class="lc-val">'+x.pt.toFixed(1)+'</span></div>';
+    });
+    box.innerHTML = html;
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      Array.prototype.forEach.call(box.querySelectorAll('.lc-bar'), function(b){ b.style.width = b.getAttribute('data-w')+'%'; });
+    }); });
+  }catch(e){}
+  // 布団で寝ている職人のドット絵（32×19ドット）
+  function drawSleep(cv){
+    var M = [
+      '.........................zzzzz..',
+      '............................z...',
+      '...........................z....',
+      '..........................z.....',
+      '.................zzzz....zzzzz..',
+      '...................z............',
+      '..................z.............',
+      '.................zzzz...........',
+      '...kkkkk........................',
+      '..kyyyyyk.......................',
+      '.kyyyyyyyk......................',
+      'kkhhhhhhhkkkkkkkkkkkkkkkkkkkkk..',
+      'kpkssksskbbbbbbbbbbbbbbbbbbbbbk.',
+      'kpksssssbbbdbbbbbbdbbbbbbdbbbbk.',
+      'kpppkkkkbbbbbbbbbbbbbbbbbbbbbbk.',
+      'kppppppkdddddddddddddddddddddddk',
+      'kwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwk',
+      'kkwkkkkkkkkkkkkkkkkkkkkkkkkkkwkk',
+      '..k..........................k..'
+    ];
+    var C = {k:'#0a0c12', y:'#f5a623', h:'#2b2118', s:'#e9b98f', p:'#ece7d8', b:'#4d8fd6', d:'#2f5f99', w:'#8a611c', z:'#ffd166'};
+    var ctx = cv.getContext('2d');
+    M.forEach(function(row, y){ for(var x=0;x<row.length;x++){ var col = C[row[x]]; if(col){ ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); } } });
+  }
+})();
+(function(){
+  function checkStuck(){
+    var app = document.getElementById('app');
+    var sub = document.getElementById('loadingSub');
+    if(app && app.hidden && sub && !sub.textContent){
+      sub.textContent = '読み込みが完了していません。考えられる原因:\n・Firebase読み込み(gstatic.com)が通信環境でブロックされている\n・広告/トラッキングブロッカーが動作している\n・電波状況が不安定\n\nWi-Fiとモバイル通信を切り替えて再読み込みしてみてください。改善しない場合はこの画面のスクショを送ってください。';
+    }
+  }
+  setTimeout(checkStuck, 6000);
+  window.addEventListener('error', function(e){
+    var app = document.getElementById('app');
+    var sub = document.getElementById('loadingSub');
+    if((!app || app.hidden) && sub){
+      sub.textContent = '読み込みエラー: ' + (e.message||'不明') + (e.filename? ('\n('+e.filename+')') : '') + '\nこの画面のスクショを送ってください。';
+    }
+  }, true);
+})();
+</script>
+<div id="app" hidden>
+  <header class="top">
+    <div class="title">大本鉄筋<span>SKILL LOG / 育成ログ</span></div>
+    <button class="bossbtn" id="bossBtn">🔒 ログイン</button>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="roster" class="active">一覧</button>
+    <button data-tab="charts">グラフ</button>
+    <button data-tab="mission">役職</button>
+    <button data-tab="input">記録</button>
+    <button data-tab="pcount">P数</button>
+    <button data-tab="detail">個人</button>
+    <button data-tab="skill">スキル</button>
+    <button data-tab="team">チーム</button>
+    <button data-tab="comment">コメント</button>
+    <button data-tab="settings">設定</button>
+  </nav>
+
+  <section id="tab-roster" class="active">
+    <div class="card miss-card" id="noukiAlert"></div>
+    <div class="card" id="noukiMeter"></div>
+    <div class="card">
+      <h2>✅ 今日の納期（2日分）はできましたか？</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 6px;">日直が全員分をチェックして保存してください。チェックが付いていない人は「未達成」として数えます。</p>
+      <div class="nk-head">
+        <div><label class="f">日付</label><input type="date" id="nkDate"></div>
+        <div><label class="f">今日の日直</label><select id="nkDuty"></select></div>
+      </div>
+      <div id="nkList" class="nk-list"></div>
+      <div id="nkSaved" style="font-size:11px;color:var(--dim);margin-top:6px;"></div>
+      <button class="btn" id="nkSaveBtn">✓ チェックを保存する</button>
+    </div>
+    <div class="card">
+      <h2>👷 社員一覧</h2>
+      <div id="rosterGrid" class="roster-grid"></div>
+    </div>
+    <div class="card">
+      <h2>⚔️ 職業と進化（10段階）</h2>
+      <p style="font-size:12px;color:var(--dim);line-height:1.8;margin:0 0 8px;">
+        毎日の<b style="color:var(--cream)">貢献度％</b>（その日の全体を100%とした自分の割合）がそのまま<b style="color:var(--cream)">経験値（EXP）</b>としてたまります。
+        納期（2日分）を達成した日は<b style="color:var(--cream)">＋2EXP</b>のボーナス。<b style="color:var(--cream)">毎年1月1日に全員Lv.1にリセット</b>されます（12月の賞与の参考）。カードの「累計」は今年の累計、「今月」は今月の貢献度％です。
+      </p>
+      <div id="jobLadder"></div>
+    </div>
+  </section>
+
+
+  <section id="tab-charts">
+    <div class="kpis" id="bizKpis"></div>
+    <div class="biz">
+      <h3>今年の貢献度ランキング</h3>
+      <p class="sub">1月1日からの累計。全員の合計を100%とした割合（一覧の「累計」と同じ数字）</p>
+      <div id="bizYear"></div>
+    </div>
+    <div class="biz">
+      <h3>今月の貢献度</h3>
+      <p class="sub" id="bizMonthSub">今月の合計を100%とした割合</p>
+      <div id="bizMonth"></div>
+    </div>
+    <div class="biz">
+      <h3>月ごとのチーム割合</h3>
+      <p class="sub">その月の合計を100%として、AチームとBチームの割合</p>
+      <div id="bizTeam"></div>
+    </div>
+    <div class="biz">
+      <h3>直近14稼働日のP数（会社全体）</h3>
+      <p class="sub">記録がある日だけを並べています</p>
+      <div id="bizDaily"></div>
+    </div>
+    <div class="biz">
+      <h3>今月の納期（2日分）達成率</h3>
+      <p class="sub">日直がチェックした日のうち、達成できた日の割合</p>
+      <div id="bizNouki"></div>
+    </div>
+  </section>
+  <section id="tab-mission">
+    <div class="card">
+      <h2>🎖 役職ミッションボード</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">部長・課長・主任の「今日やること」です。終わったら担当者が自分でチェックします。全員が見られるので、誰が何を任されているかが一目でわかります。</p>
+      <label class="f">日付</label>
+      <input type="date" id="msDate">
+    </div>
+    <div id="missionBody"></div>
+  </section>
+
+  <section id="tab-skill">
+    <div class="card">
+      <h2>🧰 多能工スキルマップ（試験運用）</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">誰がどの工程をできるかの一覧です。★1＝補助があればできる、★2＝一人でできる、★3＝人に教えられる。マスをタップすると★が変わります（社長・リーダーのみ。ログインが必要です）。</p>
+      <div id="skillBody"></div>
+    </div>
+  </section>
+
+  <section id="tab-input">
+    <div class="card">
+      <h2>📥 今日の記録を入力</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">個人の能力は社長・泉原・山﨑の3名がそれぞれ入力し、表示されるステータスはその平均値です。</p>
+      <label class="f">対象社員</label>
+      <select id="inpEmployee"></select>
+      <label class="f">記録日</label>
+      <input type="date" id="inpDate">
+      <div id="inpScores" style="margin-top:12px;"></div>
+      <label class="f">メモ（良かった判断・困ったこと）</label>
+      <textarea id="inpNote" rows="3" placeholder="例）追加工事の口頭依頼を、断る条件どおり保留にできた"></textarea>
+      <button class="btn" id="saveLogBtn">✓ この内容で保存する</button>
+    </div>
+  </section>
+
+  <section id="tab-pcount">
+    <div class="card">
+      <h2>📦 毎日のP数入力</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 8px;">現場を選んでP数を入れるだけで、社長が登録した単価と連動して貢献度が自動計算され、一覧のドット絵の足元にポイントとして反映されます。単価そのものは社長のみ閲覧できます。Aチームは泉原、Bチームは山﨑が入力してください。</p>
+      <label class="f">対象社員</label>
+      <select id="pcEmployee"></select>
+      <label class="f">記録日</label>
+      <input type="date" id="pcDate">
+      <div id="pcRows">
+        <label class="f">現場 1</label>
+        <select id="pcSite1" class="pcSite"></select>
+        <label class="f">P数</label>
+        <select id="pcP1" class="mono pcP"></select>
+        <label class="f">現場 2</label>
+        <select id="pcSite2" class="pcSite"></select>
+        <label class="f">P数</label>
+        <select id="pcP2" class="mono pcP"></select>
+        <label class="f">現場 3</label>
+        <select id="pcSite3" class="pcSite"></select>
+        <label class="f">P数</label>
+        <select id="pcP3" class="mono pcP"></select>
+        <label class="f">現場 4</label>
+        <select id="pcSite4" class="pcSite"></select>
+        <label class="f">P数</label>
+        <select id="pcP4" class="mono pcP"></select>
+      </div>
+      <button class="btn" id="pcSaveBtn">＋ この内容で保存する</button>
+    </div>
+    <div class="card">
+      <h2>📋 今月の実績</h2>
+      <div id="pcList"></div>
+    </div>
+  </section>
+
+  <section id="tab-detail">
+    <div id="detailBody"><div class="empty">一覧から社員をタップしてください</div></div>
+  </section>
+
+  <section id="tab-team">
+    <div class="card">
+      <h2>⚔️ チーム能力</h2>
+      <div class="radarwrap"><canvas id="teamRadar" width="280" height="260"></canvas></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--teamA)"></i>TEAM A</span>
+        <span><i class="sw" style="background:var(--teamB)"></i>TEAM B</span>
+      </div>
+    </div>
+    <div class="card">
+      <h2>📊 直近14日 合計XP</h2>
+      <div class="chartwrap"><canvas id="teamBars" width="300" height="180"></canvas></div>
+    </div>
+  </section>
+
+  <section id="tab-comment">
+    <div class="card">
+      <h2>📝 金曜のひとことコメント</h2>
+      <div id="commentBanner" style="font-size:12px;color:var(--dim);margin-bottom:10px;"></div>
+      <p style="font-size:11px;color:var(--dim);margin:0 0 10px;">※このコメントは記録データから自動生成された簡易コメントです（AIが会話して作るものではなく、ルールに基づいた一言です）。</p>
+      <button class="btn secondary" id="genCommentBtn">🔄 今週のコメントを更新する</button>
+    </div>
+    <div class="card">
+      <h2>💬 社員別コメント</h2>
+      <div id="commentList"></div>
+    </div>
+  </section>
+
+  <section id="tab-settings">
+    <div class="card">
+      <h2>⚙️ 社員登録</h2>
+      <div id="empEditList"></div>
+      <button class="btn secondary" id="addEmpBtn">＋ 社員を追加</button>
+    </div>
+    <div class="card">
+      <h2>🎖 役職ミッションの設定（社長のみ）</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 4px;">担当者名と、毎日のやることを1行に1つずつ書きます。行の先頭に「朝礼:」「日中:」「終礼:」を付けると、時間帯ごとに分けて表示されます。</p>
+      <div id="roleEditList"></div>
+      <button class="btn secondary" id="saveRolesBtn">役職ミッションを保存する</button>
+    </div>
+    <div class="card">
+      <h2>🧰 スキルマップの工程（社長のみ）</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 4px;">工程名を1行に1つずつ書きます。</p>
+      <textarea id="skillProcEdit" rows="6"></textarea>
+      <button class="btn secondary" id="saveSkillProcBtn">工程を保存する</button>
+    </div>
+    <div class="card">
+      <h2>🏗 単価設定（社長のみ閲覧・編集可）</h2>
+      <div id="priceEditList"></div>
+    </div>
+    <div class="card">
+      <h2>🔒 権限PIN（社長・チームリーダー）</h2>
+      <p style="font-size:12px;color:var(--dim);margin:0 0 4px;">「記録」（能力）は社長・泉原・山﨑の3名とも全社員分を入力できます。「P数」は泉原がAチーム分、山﨑がBチーム分、社長は全員分を入力できます。単価の閲覧・変更は社長のみです。</p>
+      <label class="f">👑 社長 PIN</label>
+      <input type="text" id="pinBoss" class="mono" maxlength="6" placeholder="4桁の数字">
+      <label class="f">泉原（Aチームリーダー）PIN</label>
+      <input type="text" id="pinTeamA" class="mono" maxlength="6" placeholder="4桁の数字">
+      <label class="f">山﨑（Bチームリーダー）PIN</label>
+      <input type="text" id="pinTeamB" class="mono" maxlength="6" placeholder="4桁の数字">
+      <button class="btn secondary" id="savePinBtn">PINを変更する</button>
+    </div>
+    <div class="card">
+      <h2 style="color:var(--danger)">⚠ データ</h2>
+      <p style="font-size:12px;color:var(--dim);">このアプリのデータは会社共有として保存されます（アクセスできる人は誰でも閲覧・編集できます）。</p>
+      <button class="btn danger" id="resetBtn">全データをリセット</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(async function(){
+"use strict";
+function earlyDiag(msg){ const el = document.getElementById('loadingSub'); if(el) el.textContent = msg; }
+
+let initializeApp, getFirestore, doc, setDoc, getDoc, collection, onSnapshot, db;
+try{
+  // 動的importにすることで、読み込み失敗を確実にtry/catchで捕まえられるようにしている
+  const appMod = await import("https://www.gstatic.com/firebasejs/12.14.0/firebase-app.js");
+  const fsMod  = await import("https://www.gstatic.com/firebasejs/12.14.0/firebase-firestore.js");
+  const authMod = await import("https://www.gstatic.com/firebasejs/12.14.0/firebase-auth.js");
+  initializeApp = appMod.initializeApp;
+  getFirestore = fsMod.getFirestore; doc = fsMod.doc; setDoc = fsMod.setDoc;
+  getDoc = fsMod.getDoc; collection = fsMod.collection; onSnapshot = fsMod.onSnapshot;
+  const getAuth = authMod.getAuth; const signInAnonymously = authMod.signInAnonymously;
+
+  // 既存の「大本 P数管理」アプリと同じFirebaseプロジェクトに接続します
+  const firebaseConfig = {
+    apiKey: "AIzaSyBJjjHmXhtZk1uRLZcd6r8_QEoTGoR8QZQ",
+    authDomain: "tekkinnkanri.firebaseapp.com",
+    projectId: "tekkinnkanri",
+    storageBucket: "tekkinnkanri.firebasestorage.app",
+    messagingSenderId: "37454804443",
+    appId: "1:37454804443:web:ff1fc6536d5ade76b123fe"
+  };
+  const fbApp = initializeApp(firebaseConfig);
+  db = getFirestore(fbApp);
+
+  // Firestoreルールで request.auth != null を要求できるよう、匿名認証で自動サインインする
+  const auth = getAuth(fbApp);
+  await Promise.race([
+    signInAnonymously(auth),
+    new Promise((_, reject)=> setTimeout(()=> reject(new Error('匿名認証がタイムアウトしました')), 7000))
+  ]);
+}catch(e){
+  earlyDiag('Firebaseへの接続に失敗しました: ' + (e && e.message ? e.message : String(e)) + '\nこの画面のスクショを送ってください。');
+  return;
+}
+
+(function(){
+"use strict";
+
+const CATS = [
+  {key:'site',    label:'現場判断'},
+  {key:'quality', label:'品質管理'},
+  {key:'staff',   label:'従業員管理'},
+  {key:'client',  label:'取引先対応'},
+  {key:'delivery',label:'納期管理'},
+  {key:'finance', label:'タイワイヤ管理'}
+];
+const SEED_EMPLOYEES = [
+  {id:'izumihara',name:'泉原',team:'A'},{id:'kido',name:'城戸',team:'A'},{id:'tsuzuki',name:'都築',team:'A'},
+  {id:'sugihara',name:'杉原',team:'A'},{id:'nishizaki',name:'西崎',team:'A'},
+  {id:'yamazaki',name:'山﨑',team:'B'},{id:'masato',name:'雅人',team:'B'},{id:'ohmotos',name:'大本汐',team:'B'},{id:'miyakoda',name:'都田',team:'B'},
+  {id:'kyohei',name:'恭平',team:'P',partTime:true},
+  {id:'okamoto',name:'岡本',team:'P',partTime:true},
+  {id:'oyama',name:'尾山',team:'P',partTime:true},
+  {id:'ito',name:'伊藤',team:'P',partTime:true},
+  {id:'tanimoto',name:'谷本',team:'P',partTime:true},
+  {id:'inoue',name:'井上',team:'P',partTime:true}
+];
+
+let employees = [];
+let settings = {pins:{boss:'0000', teamA:'1111', teamB:'2222'}};
+let logsByMonth = {}; // 'YYYY-MM' -> array of ability-score entries
+let priceSettings = {}; // { employeeName: [{id, site, category, price}] }
+let pdaily = {}; // 'YYYY-MM' -> array of {id, employeeName, date, site, category, price, p, amount}
+let noukiByDate = {}; // 'YYYY-MM-DD' -> { checks:{empId:true|false}, by:'日直の名前' }
+let missionsByDate = {}; // 'YYYY-MM-DD' -> { roleKey: {itemIndex:true} }
+let rolesConfig = null; // 役職ミッションの設定
+let skillMap = null; // 多能工スキルマップ
+let currentDetailId = null;
+let currentRole = null; // 'boss' | 'teamA' | 'teamB' | null
+let pendingScores = {};
+
+const ROLE_LABEL = {boss:'👑 社長', teamA:'泉原（Aチーム）', teamB:'山﨑（Bチーム）'};
+const ROLE_TEAM = {boss:null, teamA:'A', teamB:'B'};
+// 単価設定・日次P数は Firestore（config/setup, pdata）から読み込むため、
+// アプリ内にダミーの初期値は持たない。
+
+const $ = (s,el)=> (el||document).querySelector(s);
+const $$ = (s,el)=> Array.from((el||document).querySelectorAll(s));
+// 日付はすべて「日本の端末のローカル日付」で扱う（toISOString はUTCのため朝9時前に前日になってしまう）
+const pad2 = (n)=> String(n).padStart(2,'0');
+const localISO = (d)=> d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+const todayStr = ()=> localISO(new Date());
+const monthOf = (d)=> d.slice(0,7);
+const WEEKDAY = ['日','月','火','水','木','金','土'];
+const prettyDate = (ds)=>{ const d = new Date(ds+'T00:00:00'); return (d.getMonth()+1)+'/'+d.getDate()+'('+WEEKDAY[d.getDay()]+')'; };
+const uid = ()=> 'x'+Math.random().toString(36).slice(2,10);
+
+function empIdByName(name){ const e = employees.find(x=>x.name===name); return e ? e.id : null; }
+function empNameById(id){ const e = employees.find(x=>x.id===id); return e ? e.name : id; }
+
+// 「大本 P数管理」アプリと同じFirestoreプロジェクトを使用。
+// priceSettings ⇔ config/setup ドキュメント、pdaily ⇔ pdata コレクションは、
+// 既存アプリと完全に同じ場所を読み書きするので、単価・P数データは両アプリで共有されます。
+// それ以外（社員一覧・能力評価ログ・PIN設定）は新しく 'skilllog' コレクションに保存します。
+//
+// Firestoreへの通信が固まった場合でも画面がLOADINGのまま止まらないよう、
+// 7秒でタイムアウトさせて処理を進める（オフライン時は初期値で起動する）。
+function withTimeout(promise, ms){
+  return new Promise((resolve, reject)=>{
+    const t = setTimeout(()=> reject(new Error('Firestore通信がタイムアウトしました（'+ms+'ms）')), ms);
+    promise.then(v=>{ clearTimeout(t); resolve(v); }, e=>{ clearTimeout(t); reject(e); });
+  });
+}
+async function storeGet(key){
+  try{
+    if(key==='priceSettings'){
+      const snap = await withTimeout(getDoc(doc(db,'config','setup')), 7000);
+      if(!snap.exists()) return null;
+      const raw = snap.data();
+      const out = {};
+      Object.keys(raw).forEach(id=>{
+        const name = empNameById(id);
+        out[name] = (raw[id]||[]).map(r=> ({id:uid(), site:r.site||'', category:r.category||'', price:Number(r.unitPrice)||0}));
+      });
+      return out;
+    }
+    const snap = await withTimeout(getDoc(doc(db,'skilllog',key.replace(/:/g,'_'))), 7000);
+    return snap.exists() ? snap.data().value : null;
+  }catch(e){ console.error('storeGet failed', key, e); showLoadingDiag('Firestoreに接続できませんでした（'+key+'）。\nネットワーク環境をご確認ください。初期値で起動します。'); return null; }
+}
+async function storeSet(key, val){
+  try{
+    if(key==='priceSettings'){
+      const raw = {};
+      Object.keys(val).forEach(name=>{
+        const id = empIdByName(name);
+        if(!id) return; // サポートメンバー従業員など対象外
+        raw[id] = (val[name]||[]).map(r=> ({site:r.site||'', category:r.category||'', unitPrice:Number(r.price)||0}));
+      });
+      await withTimeout(setDoc(doc(db,'config','setup'), raw), 7000);
+      return true;
+    }
+    await withTimeout(setDoc(doc(db,'skilllog',key.replace(/:/g,'_')), {value: val}), 7000);
+    return true;
+  }catch(e){ console.error('storeSet failed', key, e); return false; }
+}
+// P数の日次データは pdata/{date} ドキュメントに { empId: [{site,category,p,amount}] } の形で書き込む
+// （既存アプリの window.saveDay と全く同じ構造）。読み込みは onSnapshot でリアルタイム同期する。
+async function writePdataDay(date, empId, rows){
+  try{ await setDoc(doc(db,'pdata',date), {[empId]: rows}, {merge:true}); return true; }
+  catch(e){ console.error('writePdataDay failed', e); return false; }
+}
+function rebuildPdailyFromSnapshot(snapshot){
+  const next = {};
+  snapshot.forEach(d=>{
+    const date = d.id;
+    const mk = monthOf(date);
+    const data = d.data();
+    Object.keys(data).forEach(empId=>{
+      const name = empNameById(empId);
+      (data[empId]||[]).forEach(row=>{
+        if(!next[mk]) next[mk] = [];
+        next[mk].push({
+          id: date+'_'+empId+'_'+row.site,
+          employeeName: name, date,
+          site: row.site||'', category: row.category||'',
+          price: row.p ? Math.round((row.amount||0)/row.p) : 0,
+          p: row.p||0, amount: row.amount||0
+        });
+      });
+    });
+  });
+  pdaily = next;
+  dayTotalCache = null;
+}
+
+function hashStr(s){
+  let h = 2166136261;
+  for(let i=0;i<s.length;i++){ h ^= s.charCodeAt(i); h = Math.imul(h,16777619); }
+  return h>>>0;
+}
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---------- 10段階進化（経験値方式） ----------
+// 毎日の貢献度％（その日の全体を100とした自分の割合）を経験値としてためていく。
+// 働いた日は必ず増えるので、少しずつ進化が見える。金額は一切表示しない。
+// ＋ 納期（2日分）を達成した日はボーナス経験値。
+const JOBS = ['','見習い','村人','兵士','剣士','魔法使い','騎士','武闘家','賢者','英雄','勇者'];
+const JOB_ICON = ['','🔰','🌾','🛡','⚔️','🔮','🐎','🥋','📜','🔥','👑'];
+const LV_EXP = [0, 0, 50, 150, 300, 500, 750, 1050, 1450, 2000, 2700]; // Lv.n に必要な累計経験値
+const NOUKI_BONUS = 2; // 納期（2日分）達成日のボーナス
+
+const BADGE_COLOR = {};
+
+function dateStrAdd(ds, n){ const d = new Date(ds+'T00:00:00'); d.setDate(d.getDate()+n); return localISO(d); }
+function mondayOf(ds){ const d = new Date(ds+'T00:00:00'); const off = (d.getDay()+6)%7; d.setDate(d.getDate()-off); return localISO(d); }
+
+// 日付ごとの全体金額（計算を速くするためのキャッシュ。pdata更新時に作り直す）
+let dayTotalCache = null;
+function dayTotals(){
+  if(dayTotalCache) return dayTotalCache;
+  const tot = {}, mine = {};
+  allPdailyFlat().forEach(e=>{
+    tot[e.date] = (tot[e.date]||0) + e.amount;
+    const k = e.date+'|'+e.employeeName;
+    mine[k] = (mine[k]||0) + e.amount;
+  });
+  dayTotalCache = {tot, mine};
+  return dayTotalCache;
+}
+// その日の貢献度pt（全体を100とした比率）
+function dailyPt(name, ds){
+  const {tot, mine} = dayTotals();
+  if(!tot[ds]) return null;
+  return ((mine[ds+'|'+name]||0)/tot[ds])*100;
+}
+// 週（月曜開始）の貢献度平均
+function weeklyPt(name, weekStart){
+  const vals = [];
+  for(let i=0;i<7;i++){
+    const v = dailyPt(name, dateStrAdd(weekStart,i));
+    if(v!==null) vals.push(v);
+  }
+  return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+}
+// 経験値は「その年の1月1日から」数える。毎年1月に全員Lv.1にリセット（12月の賞与の参考にする）
+function xpStart(){ return todayStr().slice(0,4)+'-01-01'; }
+// 今年の累計の貢献度％（全員の合計を100とした割合）
+function ratioYear(name){
+  const start = xpStart();
+  let total=0, mine=0;
+  allPdailyFlat().forEach(e=>{ if(e.date>=start){ total+=e.amount; if(e.employeeName===name) mine+=e.amount; } });
+  return total ? Math.round(mine/total*1000)/10 : null;
+}
+// 累計経験値
+function expOf(emp){
+  const start = xpStart();
+  const {tot} = dayTotals();
+  let exp = 0;
+  Object.keys(tot).forEach(ds=>{ if(ds>=start){ exp += dailyPt(emp.name, ds)||0; } });
+  Object.keys(noukiByDate).forEach(ds=>{
+    if(ds>=start){ const c = (noukiByDate[ds].checks||{})[emp.id]; if(c===true) exp += NOUKI_BONUS; }
+  });
+  return Math.floor(exp);
+}
+function levelInfo(emp){
+  const exp = expOf(emp);
+  let lv = 1;
+  for(let n=10;n>=1;n--){ if(exp>=LV_EXP[n]){ lv=n; break; } }
+  const cur = LV_EXP[lv], next = lv<10 ? LV_EXP[lv+1] : null;
+  const pct = next ? Math.round(((exp-cur)/(next-cur))*100) : 100;
+  return {lv, job:JOBS[lv], icon:JOB_ICON[lv], exp, next, toNext: next? next-exp : 0, pct};
+}
+function currentJob(emp){ return levelInfo(emp); }
+function badgeFor(emp){ return null; }
+
+// レベルアップ演出（端末ごとに「前回見たレベル」を覚えておき、上がっていたらお知らせ）
+function checkLevelUps(){
+  let seen = {};
+  try{ seen = JSON.parse(localStorage.getItem('skilllog_seenLv')||'{}'); }catch(e){}
+  const first = !Object.keys(seen).length;
+  const ups = [];
+  employees.forEach(emp=>{
+    const li = levelInfo(emp);
+    if(!first && seen[emp.id] && li.lv > seen[emp.id]) ups.push(emp.name+' が Lv.'+li.lv+' '+li.job+' に進化！');
+    seen[emp.id] = li.lv;
+  });
+  try{ localStorage.setItem('skilllog_seenLv', JSON.stringify(seen)); }catch(e){}
+  ups.forEach((m,i)=> setTimeout(()=> showToast('🎉 '+m), i*2400));
+}
+
+// ---------- 金曜のひとことコメント（ルールベースの自動生成・LLM呼び出しではない） ----------
+function isFriday(ds){ return new Date(ds+'T00:00:00').getDay()===5; }
+function generateComment(emp){
+  const jb = currentJob(emp);
+  const cats = categoryAverages(emp.id, 7);
+  let best=null, worst=null;
+  CATS.forEach(c=>{
+    const v = cats[c.key];
+    if(v>0){
+      if(!best || v>cats[best.key]) best=c;
+      if(!worst || v<cats[worst.key]) worst=c;
+    }
+  });
+  const thisWeek = mondayOf(todayStr());
+  const lastWeek = dateStrAdd(thisWeek,-7);
+  const ptThis = weeklyPt(emp.name, thisWeek);
+  const ptLast = weeklyPt(emp.name, lastWeek);
+  let trend = null;
+  if(ptThis!=null && ptLast!=null){
+    if(ptThis > ptLast+1) trend='上向き';
+    else if(ptThis < ptLast-1) trend='やや下降';
+    else trend='横ばい';
+  }
+
+  const parts = [];
+  if(jb.lv>=9) parts.push(`${emp.name}さんはLv.${jb.lv} ${jb.job}。安定した強さが際立っています`);
+  else if(jb.lv>=6) parts.push(`${emp.name}さんはLv.${jb.lv} ${jb.job}。数字でしっかり結果を出しています`);
+  else if(jb.lv>=3) parts.push(`${emp.name}さんはLv.${jb.lv} ${jb.job}。着実にペースをつかめています`);
+  else parts.push(`${emp.name}さんはLv.${jb.lv} ${jb.job}。次の一歩を後押ししたいところです`);
+  if(jb.next) parts.push(`次の${JOBS[jb.lv+1]}まであと${jb.toNext}EXP`);
+  if(best) parts.push(`${best.label}が強み`);
+  if(worst && worst.key!==(best&&best.key)) parts.push(`${worst.label}は伸びしろ`);
+  if(trend) parts.push(`貢献度は${trend}`);
+  return parts.join('。') + '。';
+}
+function renderComments(){
+  const today = todayStr();
+  const banner = $('#commentBanner');
+  banner.textContent = isFriday(today)
+    ? '🎉 本日は金曜日です。今週のコメントを確認しましょう。'
+    : '次回は金曜日に更新される想定です。今すぐ内容を見ることもできます。';
+  const list = $('#commentList');
+  list.innerHTML = employees.map(emp=>`
+    <div class="log-item">
+      <div class="d">${escapeHtml(emp.name)}${emp.partTime? '（サポートメンバー）':''}</div>
+      <div class="tags">${escapeHtml(generateComment(emp))}</div>
+    </div>`).join('') || '<div class="empty">社員未登録</div>';
+}
+
+function allLogsFlat(){
+  let out=[];
+  Object.values(logsByMonth).forEach(arr=>{ if(arr) out = out.concat(arr); });
+  return out;
+}
+function logsForEmployee(id){ return allLogsFlat().filter(l=>l.employeeId===id); }
+function xpOfEntry(entry){ return CATS.reduce((s,c)=> s + (entry.scores[c.key]||0), 0); }
+function totalXP(id){ return logsForEmployee(id).reduce((s,l)=> s+xpOfEntry(l), 0); }
+
+function categoryAverages(id, days){
+  const logs = logsForEmployee(id);
+  const cutoff = days ? Date.now() - days*86400000 : -Infinity;
+  const filtered = logs.filter(l=> new Date(l.date).getTime() >= cutoff);
+  const src = filtered.length ? filtered : logs;
+  const out = {};
+  CATS.forEach(c=>{
+    // 評価者（社長・泉原・山﨑）ごとに平均を取り、その平均値を表示値とする
+    const byRater = {};
+    src.forEach(l=>{
+      const v = l.scores[c.key];
+      if(v>0){
+        const r = l.rater || 'unknown';
+        if(!byRater[r]) byRater[r] = [];
+        byRater[r].push(v);
+      }
+    });
+    const raterAvgs = Object.values(byRater).map(vals=> vals.reduce((a,b)=>a+b,0)/vals.length);
+    out[c.key] = raterAvgs.length ? raterAvgs.reduce((a,b)=>a+b,0)/raterAvgs.length : 0;
+  });
+  return out;
+}
+
+// ---------- 単価設定 ----------
+function sitesFor(name){ return priceSettings[name] || []; }
+
+// ---------- 日次P数・貢献額 ----------
+function allPdailyFlat(){
+  let out=[];
+  Object.values(pdaily).forEach(arr=>{ if(arr) out = out.concat(arr); });
+  return out;
+}
+function pdailyForEmployee(name){ return allPdailyFlat().filter(e=>e.employeeName===name); }
+function monthlyAmount(name, month){
+  return (pdaily[month]||[]).filter(e=>e.employeeName===name).reduce((s,e)=>s+e.amount,0);
+}
+function latestPdailyMonth(){
+  const months = Object.keys(pdaily).filter(m=> (pdaily[m]||[]).length>0);
+  if(!months.length) return null;
+  return months.sort().pop();
+}
+function ratioFor(name){
+  const cur = todayStr().slice(0,7);
+  let m = (pdaily[cur] && pdaily[cur].length) ? cur : latestPdailyMonth();
+  if(!m) return null;
+  const allNames = employees.map(e=>e.name);
+  const total = allNames.reduce((s,n)=> s + monthlyAmount(n, m), 0);
+  if(!total) return null;
+  const mine = monthlyAmount(name, m);
+  return Math.round((mine/total)*1000)/10;
+}
+function renderPcountSettings(){
+  const empSel = $('#pcEmployee');
+  const team = ROLE_TEAM[currentRole];
+  let visible = employees.filter(e=>!e.partTime);
+  if(team) visible = visible.filter(e=>e.team===team);
+  empSel.innerHTML = visible.map(e=>`<option value="${escapeHtml(e.name)}">${escapeHtml(e.name)}（${e.team}）</option>`).join('') || '<option>対象社員なし</option>';
+  updateSiteOptions();
+  if(!$('#pcDate').value) $('#pcDate').value = todayStr();
+
+  const cur = todayStr().slice(0,7);
+  const rows = (pdaily[cur]||[]).slice().sort((a,b)=> b.date.localeCompare(a.date));
+  const list = $('#pcList');
+  const showPrice = currentRole==='boss';
+  list.innerHTML = rows.length ? rows.map(r=>`
+    <div class="log-item">
+      <div class="d">${r.date}</div>
+      <div class="tags">${escapeHtml(r.employeeName)}　${escapeHtml(r.site)}/${escapeHtml(r.category)}　${r.p}P${showPrice? ' × ¥'+r.price+'/P ＝ ¥'+r.amount.toLocaleString() : ''}</div>
+    </div>`).join('') : '<div class="empty">今月の実績がまだありません</div>';
+}
+function populatePCountSelects(){
+  const opts = '<option value="">－（未入力）</option>' + Array.from({length:20},(_,i)=>i+1).map(n=>`<option value="${n}">${n}</option>`).join('');
+  for(let i=1;i<=4;i++){ const el = $('#pcP'+i); if(el) el.innerHTML = opts; }
+}
+function updateSiteOptions(){
+  const name = $('#pcEmployee').value;
+  const sites = sitesFor(name);
+  const showPrice = currentRole==='boss';
+  const opts = '<option value="">－（未使用）</option>' + sites.map(s=> `<option value="${s.id}">${escapeHtml(s.site)} / ${escapeHtml(s.category)}${showPrice? '（¥'+s.price+'/P）':''}</option>`).join('');
+  $$('.pcSite').forEach((sel,i)=>{
+    sel.innerHTML = sites.length ? opts : '<option value="">社長が現場・単価を未設定です</option>';
+    // 現場1には最初の現場をデフォルト選択
+    if(sites.length && i===0) sel.value = sites[0].id;
+  });
+}
+async function savePdaily(){
+  const name = $('#pcEmployee').value;
+  const date = $('#pcDate').value || todayStr();
+  if(!name){ alert('社員を選択してください'); return; }
+  const team = ROLE_TEAM[currentRole];
+  const emp = employees.find(e=>e.name===name);
+  if(team && emp && emp.team!==team){ alert('自分のチームの社員のみ入力できます'); return; }
+
+  const rows = [];
+  for(let i=1;i<=4;i++){
+    const siteId = $('#pcSite'+i).value;
+    const p = Number($('#pcP'+i).value);
+    if(!siteId || !p) continue;
+    const site = sitesFor(name).find(s=>s.id===siteId);
+    if(site) rows.push({site, p});
+  }
+  if(!rows.length){ alert('現場とP数を1組以上入力してください（現場が未設定の場合は社長に単価設定を依頼してください）'); return; }
+
+  const empId = empIdByName(name);
+  let totalAmount = 0;
+  const fsRows = rows.map(r=>{
+    const amount = r.p * r.site.price;
+    totalAmount += amount;
+    return {site:r.site.site, category:r.site.category, p:r.p, amount};
+  });
+  const ok = await writePdataDay(date, empId, fsRows);
+  if(!ok){ alert('保存に失敗しました。通信状況を確認してください。'); return; }
+  for(let i=1;i<=4;i++){ $('#pcP'+i).value=''; }
+  showToast(currentRole==='boss' ? '保存しました（貢献額 ¥'+totalAmount.toLocaleString()+'）' : '保存しました（'+rows.length+'件）');
+  // pdata の反映は onSnapshot 経由でほぼ即時に自動反映されます
+}
+
+// ---------- 単価設定（社長のみ）UI ----------
+function renderPriceSettings(){
+  const box = $('#priceEditList');
+  if(currentRole!=='boss'){
+    box.innerHTML = '<div class="empty">🔒 単価は社長のみ閲覧できます。<br>右上のログインから社長PINを入力してください。</div>';
+    return;
+  }
+  box.innerHTML = employees.filter(e=>!e.partTime).map(emp=>{
+    const rows = sitesFor(emp.name);
+    return `<div class="price-block" data-emp="${escapeHtml(emp.name)}">
+      <div class="pb-name"><span class="dot" style="background:${teamColor(emp.team)}"></span>${escapeHtml(emp.name)}</div>
+      <div class="price-rows">
+        ${rows.map((r,i)=>`
+          <div class="price-row" data-id="${r.id}">
+            <div class="pfield"><label>現場名 ${i+1}</label><input type="text" value="${escapeHtml(r.site)}" data-f="site" placeholder="現場名"></div>
+            <div class="pfield"><label>製品カテゴリ</label><input type="text" value="${escapeHtml(r.category)}" data-f="category" placeholder="カテゴリ"></div>
+            <div class="pfield"><label>単価(円/P)</label><input type="number" value="${r.price}" data-f="price" class="mono"></div>
+            <button data-action="del">✕</button>
+          </div>`).join('')}
+      </div>
+      <button class="price-addbtn" data-action="add">＋ 現場を追加</button>
+    </div>`;
+  }).join('') || '<div class="empty">社員未登録</div>';
+
+  $$('.price-block', box).forEach(block=>{
+    const empName = block.dataset.emp;
+    block.querySelectorAll('.price-row').forEach(row=>{
+      const id = row.dataset.id;
+      row.querySelectorAll('input').forEach(inp=>{
+        inp.addEventListener('change', ()=> requireRole(['boss'], async ()=>{
+          const rec = sitesFor(empName).find(s=>s.id===id);
+          if(!rec) return;
+          const f = inp.dataset.f;
+          rec[f] = f==='price' ? Number(inp.value)||0 : inp.value;
+          await storeSet('priceSettings', priceSettings);
+          renderPcountSettings();
+        }));
+      });
+      row.querySelector('[data-action="del"]').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+        priceSettings[empName] = sitesFor(empName).filter(s=>s.id!==id);
+        await storeSet('priceSettings', priceSettings);
+        renderPriceSettings(); renderPcountSettings();
+      }));
+    });
+    block.querySelector('[data-action="add"]').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+      if(!priceSettings[empName]) priceSettings[empName] = [];
+      priceSettings[empName].push({id:uid(), site:'現場名', category:'', price:0});
+      await storeSet('priceSettings', priceSettings);
+      renderPriceSettings(); renderPcountSettings();
+    }));
+  });
+}
+
+// ---------- pixel avatar ----------
+function drawHeart(ctx, cx, topY, size, color){
+  const top = topY + size*0.3;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, top);
+  ctx.bezierCurveTo(cx, topY, cx-size/2, topY, cx-size/2, top);
+  ctx.bezierCurveTo(cx-size/2, topY+size*0.65, cx, topY+size*0.65, cx, topY+size);
+  ctx.bezierCurveTo(cx, topY+size*0.65, cx+size/2, topY+size*0.65, cx+size/2, top);
+  ctx.bezierCurveTo(cx+size/2, topY, cx, topY, cx, top);
+  ctx.closePath();
+  ctx.fill();
+}
+// 一人ひとりの見た目（ヘルメットの色・体型・メガネ・髪）
+// build: slim=細身 / big=大柄 / bigS=少し大柄 / tallSlim=長身・細身 / smallSlim=小柄・細身
+const LOOKS = {
+  '泉原':  {helmet:'#f4f4f4', glasses:true},
+  '城戸':  {helmet:'#e2564f', build:'slim'},
+  '都築':  {helmet:'#4d8fd6', build:'big'},
+  '杉原':  {helmet:'#7ec850', glasses:true},
+  '西崎':  {helmet:'#f0d34a', build:'smallSlim'},
+  '山﨑':  {helmet:'#ff8a3d', hair:'#0d0d0d', midHair:true},
+  '雅人':  {helmet:'#c48af0', build:'bigS'},
+  '大本汐':{helmet:'#2bb3a6', build:'tallSlim'},
+  '都田':  {helmet:'#ff8fb1', build:'slim', glasses:true},
+  '恭平':  {helmet:'#5b6b85', skin:'#dba977', hair:'#f0d34a', longHair:true},
+  '岡本':  {helmet:'#8b5a2b', skin:'#a9714f', hair:'#1c1c1c', build:'big'},
+  '尾山':  {helmet:'#9aa4b5', skin:'#e8c9a0', hair:'#e6e6e6', longHair:true, gap:true},
+  '伊藤':  {helmet:'#e85f9c', skin:'#f0c9a0', hair:'#f0d34a', longHair:true, skirt:'#e85f9c'},
+  '谷本':  {helmet:'#f5f0a0', skin:'#f0c9a0', hair:'#241a12', bob:true, skirt:'#f0d34a'},
+  '井上':  {skin:'#c88a5e', hair:'#0d0d0d', allBlack:true}
+};
+const HELMET_FALLBACK = ['#e2564f','#4d8fd6','#7ec850','#f0d34a','#c48af0','#2bb3a6','#ff8fb1','#ff8a3d'];
+const BUILD = { slim:[0.8,1], big:[1.2,1], bigS:[1.1,1], tallSlim:[0.82,1.12], smallSlim:[0.82,0.88] };
+
+// 体型の違いを出すため、いったん別のキャンバスに描いてから横幅・身長を変えて貼り付ける
+function drawAvatar(canvas, name, team, job, badge, scale, hearts){
+  scale = scale || 6;
+  const off = document.createElement('canvas');
+  drawAvatarBase(off, name, team, job, badge, scale, hearts);
+  const lk = LOOKS[name] || {};
+  const [sx, sy] = BUILD[lk.build] || [1,1];
+  const W = off.width, H = off.height;
+  canvas.width = Math.round(W*1.22); canvas.height = Math.round(H*1.12);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const w = Math.round(W*sx), h = Math.round(H*sy);
+  ctx.drawImage(off, Math.round((canvas.width-w)/2), canvas.height-h, w, h);
+}
+function drawAvatarBase(canvas, name, team, job, badge, scale, hearts){
+  // ロブロックス風の四角いキャラ（頭・胴・腕・脚が別パーツ）
+  // レベルが上がるほど腕のポーズが元気になり、表情・装備・演出も豪華になる
+  scale = scale || 6;
+  const U = scale, W = 15, H = 15.5;
+  canvas.width = W*U; canvas.height = H*U;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save(); ctx.translate(1.5*U, 1.5*U); // 腕や剣を上げても切れないよう上・左右に余白
+
+  const lvNum = Math.max(1, JOBS.indexOf(job));
+  const rnd = mulberry32(hashStr(name));
+  const SKIN  = ['#e8b98c','#dba977','#c88a5e','#f0c9a0','#d9a06b','#c79a70'];
+  const HAIR  = ['#2b2320','#4a2f1c','#171412','#5c4030','#3a2a1a','#6b4a2c'];
+  let skin = SKIN[Math.floor(rnd()*SKIN.length)];
+  let hair = HAIR[Math.floor(rnd()*HAIR.length)];
+  const pt = LOOKS[name] || null;
+  if(pt){ skin = pt.skin || skin; hair = pt.hair || hair; }
+  const helmet = (pt && pt.helmet) || HELMET_FALLBACK[hashStr(name) % HELMET_FALLBACK.length];
+
+  const STYLE = {
+    '見習い':   {body:'#9a8f78', legs:'#5f5a50'},
+    '村人':     {body:'#8a7a5a', legs:'#5c4a34'},
+    '兵士':     {body:'#6b7688', legs:'#3a3f4c'},
+    '剣士':     {body:'#3c6a9e', legs:'#2b3a52'},
+    '魔法使い': {body:'#5c4a7a', legs:'#453a5c'},
+    '騎士':     {body:'#a9b0bf', legs:'#5b6b85'},
+    '武闘家':   {body:'#d8d3c2', legs:'#8c3030'},
+    '賢者':     {body:'#e9e2c9', legs:'#4f7a3a'},
+    '英雄':     {body:'#b8402a', legs:'#3a2a1a'},
+    '勇者':     {body:'#3f7a72', legs:'#2e4a5c'}
+  };
+  const st = STYLE[job] || STYLE['見習い'];
+  const black = pt && pt.allBlack;
+  const bodyC = black ? '#181818' : st.body;
+  const legsC = (pt && pt.skirt) ? pt.skirt : black ? '#111111' : st.legs;
+  const helmC = black ? '#111111' : helmet;
+
+  const box = (x,y,w,h,c)=>{
+    ctx.fillStyle = c; ctx.fillRect(x*U, y*U, w*U, h*U);
+    ctx.fillStyle = shade(c,-22); ctx.fillRect((x+w)*U - U*0.18, y*U, U*0.18, h*U); // 右側の影で立体感
+  };
+
+  // 英雄・勇者はマント（体の後ろ）
+  if(lvNum>=9){ ctx.fillStyle = lvNum===10 ? '#c0392b' : '#8c3030'; ctx.fillRect(3.2*U, 5*U, 5.6*U, 6.6*U); }
+
+  // ---- 腕のポーズ（レベルごとに元気になる）----
+  // 角度：0＝下にだらり、90＝真横、180＝真上。[左腕, 右腕]
+  const POSE = {1:[4,4], 2:[14,20], 3:[12,50], 4:[20,80], 5:[30,110], 6:[45,120], 7:[40,160], 8:[140,140], 9:[155,160], 10:[165,172]};
+  const [aL, aR] = POSE[lvNum] || POSE[1];
+  const armW = 1.6, armL = 4.2;
+  const sleeve = black ? '#181818' : shade(bodyC, -10);
+  const drawArm = (sx, ang, side, holdFn)=>{
+    const r = (side==='L' ? 1 : -1) * ang * Math.PI/180;
+    ctx.save();
+    ctx.translate(sx*U, 5.4*U);
+    ctx.rotate(r);
+    ctx.fillStyle = sleeve; ctx.fillRect(-armW/2*U, 0, armW*U, (armL-1.1)*U);
+    ctx.fillStyle = skin;   ctx.fillRect(-armW/2*U, (armL-1.1)*U, armW*U, 1.1*U);
+    ctx.restore();
+    if(holdFn){
+      // 持ち物は手の位置に「まっすぐ上向き」で持たせる
+      const hx = sx - Math.sin(r)*(armL-0.55), hy = 5.4 + Math.cos(r)*(armL-0.55);
+      ctx.save(); ctx.translate(hx*U, hy*U); holdFn(); ctx.restore();
+    }
+  };
+  // 手に持つもの（手の中心が原点。上向きに描く）
+  const stick = (len, color, tip, tipC)=>()=>{
+    ctx.fillStyle = color; ctx.fillRect(-0.25*U, -len*U, 0.5*U, (len+1.2)*U);
+    if(tip){ ctx.fillStyle = tipC; ctx.fillRect(-tip/2*U, (-len-tip+0.2)*U, tip*U, tip*U); }
+  };
+  const sword = (blade, bladeC, guardC)=>()=>{
+    ctx.fillStyle = '#6b4a2c'; ctx.fillRect(-0.25*U, -0.5*U, 0.5*U, 1.1*U);
+    ctx.fillStyle = guardC;    ctx.fillRect(-0.9*U, -0.9*U, 1.8*U, 0.4*U);
+    ctx.fillStyle = bladeC;    ctx.fillRect(-0.3*U, (-0.9-blade)*U, 0.6*U, blade*U);
+    ctx.fillStyle = shade(bladeC,-30); ctx.fillRect(0.05*U, (-0.9-blade)*U, 0.25*U, blade*U);
+  };
+  let rightHold = null, leftHold = null;
+  if(job==='村人')   rightHold = stick(2.2, '#8a6a3a', 1.0, '#9aa4b5');
+  if(job==='兵士')   rightHold = stick(4.2, '#8a6a3a', 0.8, '#d8dce4');
+  if(job==='剣士')   rightHold = sword(3.4, '#e8ecf4', '#8a6a3a');
+  if(job==='魔法使い') rightHold = stick(3.6, '#6b4a2c', 1.3, '#c48af0');
+  if(job==='騎士'){  rightHold = sword(3.6, '#e8ecf4', '#ffd166'); leftHold = ()=>{ ctx.fillStyle='#5b6b85'; ctx.fillRect(-1.3*U,-1.6*U,2.6*U,3*U); ctx.fillStyle='#ffd166'; ctx.fillRect(-0.3*U,-1.2*U,0.6*U,2.2*U); ctx.fillRect(-0.9*U,-0.4*U,1.8*U,0.6*U); }; }
+  if(job==='賢者')   rightHold = stick(4.6, '#c9a86a', 1.4, '#7ec850');
+  if(job==='英雄')   rightHold = sword(4.0, '#ffd166', '#e0a53f');
+  if(job==='勇者')   rightHold = sword(4.6, '#f7fbff', '#ffd166');
+  // 左腕は胴の後ろ側に描く
+  drawArm(2.7, aL, 'L', leftHold);
+
+  // ---- 脚 ----
+  box(3.5, 9, 2.4, 4.2, legsC);
+  box(6.1, 9, 2.4, 4.2, legsC);
+  ctx.fillStyle = '#2a2320'; ctx.fillRect(3.5*U, 12.6*U, 2.4*U, 0.6*U); ctx.fillRect(6.1*U, 12.6*U, 2.4*U, 0.6*U); // 安全靴
+
+  // ---- 胴 ----
+  box(3.4, 5, 5.2, 4.1, bodyC);
+  if(job==='見習い'){ ctx.fillStyle='#7ec850'; ctx.fillRect(4*U,5.6*U,0.9*U,1.1*U); ctx.fillStyle='#f0d34a'; ctx.fillRect(4.45*U,5.6*U,0.45*U,1.1*U); } // 初心者マーク
+  if(job==='武闘家'){ ctx.fillStyle='#1c1c1c'; ctx.fillRect(3.4*U,7.6*U,5.2*U,0.5*U); }
+  if(job==='騎士'||job==='勇者'){ ctx.fillStyle='#ffd166'; ctx.fillRect(5.6*U,5.4*U,0.8*U,0.8*U); }
+  if(job==='賢者'){ ctx.fillStyle='#7ec850'; ctx.fillRect(5.7*U,5*U,0.6*U,4.1*U); }
+
+  // ---- 頭 ----
+  // 長い髪（頭の後ろ）
+  if(pt && pt.longHair){ ctx.fillStyle = hair; ctx.fillRect(3*U, 2*U, 6*U, 4.2*U); }
+  if(pt && pt.midHair){ ctx.fillStyle = hair; ctx.fillRect(3.1*U, 2*U, 5.8*U, 2.7*U); }
+  box(3.6, 1.6, 4.8, 3.6, skin);
+  ctx.fillStyle = hair; ctx.fillRect(3.6*U, 1.6*U, 4.8*U, 0.6*U);           // 前髪
+  if(pt && pt.bob){ ctx.fillStyle = hair; ctx.fillRect(3.3*U,1.6*U,0.7*U,2*U); ctx.fillRect(8*U,1.6*U,0.7*U,2*U); }
+  // ヘルメット（個人カラー）
+  box(3.3, 0.5, 5.4, 1.3, helmC);
+  ctx.fillStyle = shade(helmC, 30); ctx.fillRect(3.3*U, 1.6*U, 5.4*U, 0.25*U); // つば
+  if(lvNum===10){ ['#fff3b0','#fff3b0','#fff3b0'].forEach((c,i)=>{ ctx.fillStyle=c; ctx.fillRect((3.7+i*1.9)*U, 0.1*U, 0.6*U, 0.5*U); }); }
+
+  // 目
+  ctx.fillStyle = '#241a12';
+  if(lvNum>=8){ // うれしい目（＾＾）
+    ctx.fillRect(4.4*U, 2.95*U, 0.9*U, 0.3*U); ctx.fillRect(6.6*U, 2.95*U, 0.9*U, 0.3*U);
+  } else {
+    ctx.fillRect(4.5*U, 2.7*U, 0.7*U, 0.8*U); ctx.fillRect(6.7*U, 2.7*U, 0.7*U, 0.8*U);
+  }
+  if(pt && pt.glasses){
+    ctx.strokeStyle = '#111111'; ctx.lineWidth = Math.max(1, U*0.2);
+    ctx.strokeRect(4.1*U, 2.45*U, 1.5*U, 1.3*U); ctx.strokeRect(6.3*U, 2.45*U, 1.5*U, 1.3*U);
+    ctx.fillStyle = '#111111'; ctx.fillRect(5.6*U, 2.95*U, 0.7*U, 0.2*U);
+  }
+  // 口（レベルが上がるほど笑顔に）
+  ctx.fillStyle = '#7a3a2a';
+  if(lvNum<=2)      ctx.fillRect(5.4*U, 4.15*U, 1.2*U, 0.25*U);
+  else if(lvNum<=5){ ctx.fillRect(5.1*U, 4.1*U, 1.8*U, 0.25*U); ctx.fillRect(4.9*U, 3.9*U, 0.3*U, 0.3*U); ctx.fillRect(6.8*U, 3.9*U, 0.3*U, 0.3*U); }
+  else { ctx.fillRect(5*U, 3.9*U, 2*U, 0.75*U); ctx.fillStyle = '#ffffff'; ctx.fillRect(5.2*U, 3.9*U, 1.6*U, 0.25*U); }
+  if(pt && pt.gap){ ctx.fillStyle = shade(skin,-40); ctx.fillRect(5.8*U, 3.9*U, 0.4*U, 0.3*U); }
+
+  // 右腕は手前に描く（持ち物つき）
+  drawArm(9.3, aR, 'R', rightHold);
+
+  // ---- 演出 ----
+  if(lvNum>=9){ // キラキラ
+    const sp = [[1,1.2],[10.6,2.2],[0.8,8],[11,9.5],[10,0.4]];
+    ctx.fillStyle = lvNum===10 ? '#ffd166' : '#fff3b0';
+    sp.forEach(([x,y],i)=>{ if(i<(lvNum===10?5:3)){ ctx.fillRect((x-0.15)*U,(y-0.5)*U,0.3*U,1.3*U); ctx.fillRect((x-0.65)*U,y*U,1.3*U,0.3*U); } });
+  }
+  ctx.restore();
+  if(lvNum===10){
+    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = Math.max(1, U*0.18);
+    ctx.strokeRect(0.5, 0.5, canvas.width-1, canvas.height-1);
+  }
+}
+function shade(hex, amt){
+  const c = hex.replace('#','');
+  const num = parseInt(c,16);
+  let r=(num>>16)+amt, g=((num>>8)&0xff)+amt, b=(num&0xff)+amt;
+  r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+  return '#'+(1<<24 | r<<16 | g<<8 | b).toString(16).slice(1);
+}
+
+// ---------- radar chart ----------
+function drawRadar(canvas, seriesList, maxVal){
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const cx=W/2, cy=H/2-6, R=Math.min(W,H)/2-34;
+  const n = CATS.length;
+  const angle = (i)=> -Math.PI/2 + i*(2*Math.PI/n);
+
+  // rings
+  ctx.strokeStyle = '#3a4356';
+  ctx.fillStyle = '#8b93a7';
+  ctx.font = '10px "Zen Kaku Gothic New"';
+  for(let ring=1;ring<=4;ring++){
+    ctx.beginPath();
+    for(let i=0;i<=n;i++){
+      const a=angle(i%n); const r=R*ring/4;
+      const x=cx+r*Math.cos(a), y=cy+r*Math.sin(a);
+      i===0? ctx.moveTo(x,y): ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  // axes + labels
+  for(let i=0;i<n;i++){
+    const a=angle(i);
+    const x=cx+R*Math.cos(a), y=cy+R*Math.sin(a);
+    ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(x,y); ctx.stroke();
+    const lx = cx+(R+22)*Math.cos(a), ly = cy+(R+16)*Math.sin(a);
+    ctx.textAlign = Math.cos(a) > 0.3 ? 'left' : Math.cos(a) < -0.3 ? 'right' : 'center';
+    ctx.fillText(CATS[i].label, lx, ly);
+  }
+  // series
+  seriesList.forEach(s=>{
+    ctx.beginPath();
+    for(let i=0;i<=n;i++){
+      const idx=i%n;
+      const a=angle(idx);
+      const v = Math.min(1, (s.values[idx]||0)/maxVal);
+      const r = R*v;
+      const x=cx+r*Math.cos(a), y=cy+r*Math.sin(a);
+      i===0? ctx.moveTo(x,y): ctx.lineTo(x,y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = s.color+'33';
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 2;
+    ctx.fill(); ctx.stroke();
+  });
+}
+
+function drawBars(canvas, labels, values, color){
+  const ctx = canvas.getContext('2d');
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  const max = Math.max(1, ...values);
+  const pad=24, bw = (W-pad*2)/values.length;
+  ctx.strokeStyle='#3a4356'; ctx.beginPath(); ctx.moveTo(pad,H-20); ctx.lineTo(W-6,H-20); ctx.stroke();
+  values.forEach((v,i)=>{
+    const h = (H-40) * (v/max);
+    const x = pad + i*bw + bw*0.2;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, H-20-h, bw*0.6, h);
+  });
+  ctx.fillStyle='#8b93a7'; ctx.font='9px "JetBrains Mono"'; ctx.textAlign='center';
+  labels.forEach((l,i)=>{
+    if(i% Math.ceil(labels.length/7) === 0){
+      ctx.fillText(l, pad + i*bw + bw*0.5, H-8);
+    }
+  });
+}
+
+// ---------- 納期（2日分）チェック ----------
+function noukiMembers(){ return employees.filter(e=>!e.partTime); }
+function noukiMissCount(empId){
+  const mk = todayStr().slice(0,7);
+  let total=0, month=0;
+  Object.keys(noukiByDate).forEach(ds=>{
+    const c = (noukiByDate[ds].checks||{})[empId];
+    if(c===false){ total++; if(ds.slice(0,7)===mk) month++; }
+  });
+  return {total, month};
+}
+async function writeNoukiDay(date, rec){
+  try{
+    await withTimeout(setDoc(doc(db,'skilllog','nouki_'+monthOf(date)), {value:{[date]: rec}}, {merge:true}), 7000);
+    return true;
+  }catch(e){ console.error('writeNoukiDay failed', e); return false; }
+}
+function dayRate(ds){
+  const rec = noukiByDate[ds]; if(!rec) return null;
+  const ids = noukiMembers().map(e=>e.id).filter(id=> id in (rec.checks||{}));
+  if(!ids.length) return null;
+  const ok = ids.filter(id=> rec.checks[id]===true).length;
+  return {ok, n:ids.length, pct: Math.round(ok/ids.length*100)};
+}
+function rateColor(p){ return p>=90 ? 'var(--xp)' : p>=70 ? 'var(--amber)' : 'var(--danger)'; }
+function renderNouki(){
+  if(!$('#noukiAlert')) return;
+  // ① 未達成の累計（アプリの一番上）
+  const rows = noukiMembers().map(e=>({e, c:noukiMissCount(e.id)})).filter(r=>r.c.total>0).sort((a,b)=> b.c.total-a.c.total);
+  const alert = $('#noukiAlert');
+  alert.classList.toggle('ok', !rows.length);
+  alert.innerHTML = rows.length
+    ? `<h2 style="color:var(--danger)">⚠ 納期（2日分）未達成の累計</h2>
+       <div class="miss-chips">${rows.map(r=>`<span class="miss-chip">${escapeHtml(r.e.name)}<b>${r.c.total}回</b>${r.c.month? '<small style="color:var(--dim)">（今月'+r.c.month+'）</small>':''}</span>`).join('')}</div>`
+    : `<h2 style="color:var(--xp)">🏆 納期（2日分）未達成 0人</h2><div style="font-size:12px;color:var(--dim)">全員が納期を守れています。この調子！</div>`;
+
+  // ② 今日の納期メーター（誰でも見られる）
+  const today = todayStr();
+  const r = dayRate(today);
+  const rec = noukiByDate[today];
+  const meter = $('#noukiMeter');
+  let h = `<h2>📦 今日の納期メーター　<span style="font-size:12px;color:var(--dim)">${prettyDate(today)}</span></h2>`;
+  if(r){
+    h += `<div class="meter-big"><span class="num">${r.ok}</span><span class="den">/ ${r.n}人 達成</span><span class="pc" style="color:${rateColor(r.pct)}">${r.pct}%</span></div>
+      <div class="meter"><i style="width:${r.pct}%;background:${rateColor(r.pct)}"></i></div>
+      <div class="who">${noukiMembers().filter(e=> e.id in rec.checks).map(e=>`<span class="${rec.checks[e.id]?'y':'n'}">${rec.checks[e.id]?'✓':'✗'} ${escapeHtml(e.name)}</span>`).join('')}</div>`;
+  } else {
+    h += `<div class="empty" style="padding:12px 4px;">まだ今日のチェックがありません。<br>日直さん、下のチェック欄から入力してください。</div>`;
+  }
+  // 直近7日
+  h += '<div class="week7">';
+  for(let i=6;i>=0;i--){
+    const ds = dateStrAdd(today,-i); const dr = dayRate(ds);
+    h += `<div><div class="bar">${dr? `<i style="height:${Math.max(4,dr.pct)}%;background:${rateColor(dr.pct)}"></i>`:''}</div>${prettyDate(ds).replace(/\(.\)/,'')}<br>${dr? dr.pct+'%':'－'}</div>`;
+  }
+  h += '</div>';
+  // 今月の達成率
+  const mk = today.slice(0,7); let ok=0,n=0;
+  Object.keys(noukiByDate).filter(ds=>ds.slice(0,7)===mk).forEach(ds=>{ const dr=dayRate(ds); if(dr){ ok+=dr.ok; n+=dr.n; } });
+  if(n) h += `<div style="font-size:12px;color:var(--dim);margin-top:10px;">今月のチーム達成率 <b style="color:${rateColor(Math.round(ok/n*100))}">${Math.round(ok/n*100)}%</b></div>`;
+  meter.innerHTML = h;
+
+  renderNoukiForm();
+}
+function renderNoukiForm(){
+  const dateEl = $('#nkDate'); if(!dateEl) return;
+  if(!dateEl.value) dateEl.value = todayStr();
+  const date = dateEl.value;
+  const rec = noukiByDate[date];
+  const duty = $('#nkDuty');
+  const prevDuty = duty.value;
+  duty.innerHTML = '<option value="">－ 選択 －</option>' + employees.map(e=>`<option value="${escapeHtml(e.name)}">${escapeHtml(e.name)}</option>`).join('');
+  duty.value = rec && rec.by ? rec.by : (prevDuty || '');
+  const list = $('#nkList');
+  list.innerHTML = noukiMembers().map(e=>{
+    const on = rec ? rec.checks[e.id]===true : false;
+    return `<label class="nk-item ${on?'on':''}"><input type="checkbox" data-id="${e.id}" ${on?'checked':''}>${escapeHtml(e.name)}</label>`;
+  }).join('') || '<div class="empty">社員未登録</div>';
+  $$('input[type=checkbox]', list).forEach(cb=> cb.addEventListener('change', ()=> cb.parentElement.classList.toggle('on', cb.checked)));
+  $('#nkSaved').textContent = rec ? `保存済み（日直: ${rec.by||'－'}）。直して保存し直すこともできます。` : 'まだ保存されていません';
+}
+async function saveNouki(){
+  const date = $('#nkDate').value || todayStr();
+  const by = $('#nkDuty').value;
+  if(!by){ alert('今日の日直を選んでください'); return; }
+  const checks = {};
+  $$('#nkList input[type=checkbox]').forEach(cb=> checks[cb.dataset.id] = cb.checked);
+  const rec = {checks, by, at: new Date().toISOString()};
+  const ok = await writeNoukiDay(date, rec);
+  if(!ok){ alert('保存に失敗しました。通信状況を確認してください。'); return; }
+  noukiByDate[date] = rec;
+  renderRoster();
+  const miss = Object.values(checks).filter(v=>!v).length;
+  showToast(miss ? '保存しました（未達成 '+miss+'人）' : '保存しました（全員達成！）');
+}
+
+// ---------- 役職ミッションボード ----------
+// 初期の項目（設定タブで社長が書き換えられる）
+function defaultRoles(){
+  return {roles:[
+    {key:'bucho', label:'部長', holder:'', items:[
+      '朝礼:今日の方針と安全の注意を伝える',
+      '日中:課長・主任から進み具合の報告を受け、判断する',
+      '日中:2日先までの納期と工程を確認する',
+      '日中:社長・取引先へ必要な報告をする',
+      '終礼:課長・主任に今日のフィードバックを1つずつ伝える'
+    ]},
+    {key:'kacho', label:'課長', holder:'', items:[
+      '朝礼:今日の段取りと人の配置を伝える',
+      '日中:昼と終業前に各チームの進み具合を確認する',
+      '日中:遅れがあれば原因をつかんで部長に報告する',
+      '日中:主任・若手に作業のやり方を1つ教える',
+      '終礼:今日の結果と明日の段取りを伝える'
+    ]},
+    {key:'shunin', label:'主任', holder:'', items:[
+      '朝礼:担当チームの作業分担を伝える',
+      '日中:材料・道具の準備ができているか確認する',
+      '日中:若手の作業をチェックして声をかける',
+      '日中:品質（寸法・本数）をチェックする',
+      '終礼:担当分の進み具合を報告する'
+    ]}
+  ]};
+}
+function parseItem(t){
+  const m = /^(朝礼|日中|終礼)\s*[:：]\s*(.*)$/.exec(t);
+  return m ? {when:m[1], text:m[2]} : {when:'', text:t};
+}
+async function writeMissionDay(date, roleKey, done){
+  try{
+    await withTimeout(setDoc(doc(db,'skilllog','missions_'+monthOf(date)), {value:{[date]:{[roleKey]: done}}}, {merge:true}), 7000);
+    return true;
+  }catch(e){ console.error('writeMissionDay failed', e); return false; }
+}
+function roleRate(roleKey, nItems, ds){
+  const d = ((missionsByDate[ds]||{})[roleKey])||{};
+  const done = Object.keys(d).filter(k=> d[k]===true && Number(k)<nItems).length;
+  return {done, n:nItems};
+}
+function renderMissions(){
+  const body = $('#missionBody'); if(!body || !rolesConfig) return;
+  const dateEl = $('#msDate');
+  if(!dateEl.value) dateEl.value = todayStr();
+  const date = dateEl.value;
+  body.innerHTML = rolesConfig.roles.map(role=>{
+    const items = role.items.map(parseItem);
+    const r = roleRate(role.key, items.length, date);
+    const pct = items.length ? Math.round(r.done/items.length*100) : 0;
+    const done = ((missionsByDate[date]||{})[role.key])||{};
+    let lastWhen = null, list = '';
+    items.forEach((it,i)=>{
+      if(it.when && it.when!==lastWhen){ list += `<div class="when-h">${it.when==='朝礼'?'🌅':it.when==='終礼'?'🌇':'🔧'} ${it.when}</div>`; lastWhen = it.when; }
+      const on = done[i]===true;
+      list += `<label class="ms-item ${on?'on':''}"><input type="checkbox" data-role="${role.key}" data-i="${i}" ${on?'checked':''}><span>${escapeHtml(it.text)}</span></label>`;
+    });
+    // 直近7日の達成率
+    let wd=0, wn=0;
+    for(let k=0;k<7;k++){ const ds = dateStrAdd(date,-k); if(missionsByDate[ds] && missionsByDate[ds][role.key]){ const rr = roleRate(role.key, items.length, ds); wd+=rr.done; wn+=rr.n; } }
+    return `<div class="card role-card">
+      <h2>${role.key==='bucho'?'🦁':role.key==='kacho'?'🐺':'🦊'} ${escapeHtml(role.label)}<span class="holder">担当：${escapeHtml(role.holder||'未設定')}</span></h2>
+      <div class="role-prog"><div class="meter"><i style="width:${pct}%;background:${rateColor(pct)}"></i></div><b>${r.done}/${items.length}</b></div>
+      ${list || '<div class="empty">項目が未設定です（設定タブで追加）</div>'}
+      <div class="ms-week">直近7日の達成率：${wn? '<b style="color:'+rateColor(Math.round(wd/wn*100))+'">'+Math.round(wd/wn*100)+'%</b>' : '記録なし'}</div>
+    </div>`;
+  }).join('');
+  $$('.ms-item input', body).forEach(cb=>{
+    cb.addEventListener('change', async ()=>{
+      const roleKey = cb.dataset.role, i = cb.dataset.i;
+      const d = $('#msDate').value || todayStr();
+      if(!missionsByDate[d]) missionsByDate[d] = {};
+      const cur = Object.assign({}, missionsByDate[d][roleKey]||{});
+      cur[i] = cb.checked;
+      missionsByDate[d][roleKey] = cur;
+      cb.parentElement.classList.toggle('on', cb.checked);
+      const ok = await writeMissionDay(d, roleKey, {[i]: cb.checked});
+      if(!ok){ alert('保存に失敗しました。通信状況を確認してください。'); }
+      renderMissions();
+    });
+  });
+}
+function renderRoleSettings(){
+  const box = $('#roleEditList'); if(!box || !rolesConfig) return;
+  box.innerHTML = rolesConfig.roles.map(role=>`
+    <div class="role-edit" data-key="${role.key}">
+      <div class="rl">${escapeHtml(role.label)}</div>
+      <label class="f">担当者の名前</label>
+      <input type="text" data-f="holder" value="${escapeHtml(role.holder||'')}" placeholder="例）山﨑">
+      <label class="f">毎日のやること（1行に1つ）</label>
+      <textarea data-f="items" rows="6">${escapeHtml(role.items.join('\n'))}</textarea>
+    </div>`).join('');
+}
+async function saveRoles(){
+  $$('#roleEditList .role-edit').forEach(el=>{
+    const role = rolesConfig.roles.find(r=>r.key===el.dataset.key);
+    role.holder = $('[data-f="holder"]', el).value.trim();
+    role.items = $('[data-f="items"]', el).value.split('\n').map(t=>t.trim()).filter(Boolean);
+  });
+  const ok = await storeSet('roles', rolesConfig);
+  if(!ok){ alert('保存に失敗しました'); return; }
+  renderMissions(); showToast('役職ミッションを保存しました');
+}
+
+// ---------- 多能工スキルマップ（試験運用） ----------
+function defaultSkillMap(){ return {procs:['切断','曲げ','組立','結束','PC製品','積込・出荷'], lv:{}}; }
+function renderSkillMap(){
+  const box = $('#skillBody'); if(!box || !skillMap) return;
+  const members = noukiMembers();
+  const procs = skillMap.procs;
+  const lvOf = (id,pi)=> ((skillMap.lv[id]||{})[procs[pi]])||0;
+  let h = '<div class="skill-wrap"><table class="skill"><tr><th></th>' + procs.map(p=>`<th>${escapeHtml(p)}</th>`).join('') + '</tr>';
+  members.forEach(e=>{
+    h += `<tr><td class="nm">${escapeHtml(e.name)}</td>` + procs.map((p,pi)=>{ const v=lvOf(e.id,pi); return `<td class="cell ${v?'':'z'}" data-id="${e.id}" data-p="${pi}">${v? '★'.repeat(v) : '・'}</td>`; }).join('') + '</tr>';
+  });
+  h += '<tr class="sum"><td class="nm" style="font-size:11px;color:var(--dim)">一人でできる人</td>' + procs.map((p,pi)=>{
+    const n = members.filter(e=> lvOf(e.id,pi)>=2).length;
+    return `<td class="${n<2?'warn':''}">${n}人${n<2?'<br>要育成':''}</td>`;
+  }).join('') + '</tr></table></div>';
+  box.innerHTML = h;
+  $$('td.cell', box).forEach(td=>{
+    td.addEventListener('click', ()=> requireRole(['boss','teamA','teamB'], async ()=>{
+      const id = td.dataset.id, proc = procs[Number(td.dataset.p)];
+      if(!skillMap.lv[id]) skillMap.lv[id] = {};
+      skillMap.lv[id][proc] = ((skillMap.lv[id][proc]||0)+1) % 4;
+      renderSkillMap();
+      const ok = await storeSet('skillmap', skillMap);
+      if(!ok) alert('保存に失敗しました');
+    }));
+  });
+}
+
+// ---------- rendering ----------
+function jobLadderHtml(curLv){
+  let h = '<div class="ladder">';
+  for(let n=1;n<=10;n++){
+    const cls = n<curLv ? 'done' : n===curLv ? 'now' : '';
+    h += `<div class="rung ${cls}"><span class="ic">${JOB_ICON[n]}</span><span class="lvn">Lv.${n}</span><span class="jn">${JOBS[n]}</span><span class="need">${LV_EXP[n]} EXP〜</span></div>`;
+  }
+  return h + '</div>';
+}
+function renderRoster(){
+  if(document.querySelector('#tab-charts.active')) { try{ renderCharts(); }catch(e){ console.error(e); } }
+  const lad = $('#jobLadder'); if(lad) lad.innerHTML = jobLadderHtml(0);
+  renderNouki();
+  const grid = $('#rosterGrid');
+  grid.innerHTML='';
+  if(!employees.length){ grid.innerHTML = '<div class="empty">設定タブから社員を登録してください</div>'; return; }
+  employees.forEach(emp=>{
+    const jb = currentJob(emp);
+    const badge = null;
+    const ratio = ratioFor(emp.name);
+    const div = document.createElement('div');
+    div.className = 'emp-card';
+    div.innerHTML = `
+      <div class="team-dot" style="background:${teamColor(emp.team)}"></div>
+      <canvas></canvas>
+      <div class="ratio-row"><span class="ratio-badge tot">累計 ${ratioYear(emp.name) ?? '－'}%</span><span class="ratio-badge">今月 ${ratio ?? '－'}%</span></div>
+      <div class="nm">${escapeHtml(emp.name)}</div>
+      <div class="lv">Lv.${jb.lv} ${jb.job}</div>
+      <div class="xpbar"><i style="width:${jb.pct}%"></i></div>
+      <div class="tonext">${jb.next ? 'あと'+jb.toNext+'EXP' : 'MAX'}</div>
+    `;
+    drawAvatar(div.querySelector('canvas'), emp.name, emp.team, jb.job, badge, 5, 0);
+    div.addEventListener('click', ()=>{ currentDetailId = emp.id; switchTab('detail'); renderDetail(); });
+    grid.appendChild(div);
+  });
+}
+
+function renderInputTab(){
+  const sel = $('#inpEmployee');
+  sel.innerHTML = employees.map(e=>`<option value="${e.id}">${escapeHtml(e.name)}（${e.team}）</option>`).join('') || '<option>社員未登録</option>';
+  if(!$('#inpDate').value) $('#inpDate').value = todayStr();
+  pendingScores = {};
+  const box = $('#inpScores');
+  box.innerHTML = CATS.map(c=>`
+    <div class="score-row" data-cat="${c.key}">
+      <div class="lbl">${c.label}</div>
+      <div class="stars">
+        ${[0,1,2,3].map(v=>`<button data-v="${v}">${v===0?'－':v}</button>`).join('')}
+      </div>
+    </div>
+  `).join('');
+  $$('.score-row', box).forEach(row=>{
+    const cat = row.dataset.cat;
+    pendingScores[cat]=0;
+    $$('button', row).forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        pendingScores[cat] = Number(btn.dataset.v);
+        $$('button', row).forEach(b=>b.classList.toggle('sel', b===btn));
+      });
+    });
+    row.querySelector('button[data-v="0"]').classList.add('sel');
+  });
+}
+
+async function saveLog(){
+  const empId = $('#inpEmployee').value;
+  const date = $('#inpDate').value || todayStr();
+  const note = $('#inpNote').value.trim();
+  if(!empId){ alert('社員を選択してください'); return; }
+  const entry = { id: uid(), employeeId: empId, date, rater: currentRole, scores: {...pendingScores}, note };
+  const mk = monthOf(date);
+  if(!logsByMonth[mk]) logsByMonth[mk] = [];
+  logsByMonth[mk].push(entry);
+  const ok = await storeSet('logs:'+mk, logsByMonth[mk]);
+  if(!ok){
+    logsByMonth[mk].pop();
+    alert('保存に失敗しました。通信状況を確認してもう一度お試しください。');
+    return;
+  }
+  $('#inpNote').value='';
+  renderInputTab();
+  renderRoster();
+  if(currentDetailId===empId) renderDetail();
+  showToast('記録を保存しました');
+}
+
+function showToast(msg){
+  const t = document.createElement('div');
+  t.className='toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(()=> t.remove(), 2200);
+}
+
+function renderDetail(){
+  const body = $('#detailBody');
+  if(!currentDetailId){ body.innerHTML = '<div class="empty">一覧から社員をタップしてください</div>'; return; }
+  const emp = employees.find(e=>e.id===currentDetailId);
+  if(!emp){ body.innerHTML = '<div class="empty">社員が見つかりません</div>'; return; }
+  const jb = currentJob(emp);
+  const badge = null;
+  const logs = logsForEmployee(emp.id).slice().sort((a,b)=> b.date.localeCompare(a.date));
+  const missCnt = noukiMissCount(emp.id);
+
+  body.innerHTML = `
+    <button class="backbtn" id="backToRoster">← 一覧へ戻る</button>
+    <div class="card">
+      <div class="detail-head">
+        <canvas id="detCanvas"></canvas>
+        <div class="meta">
+          <div class="nm">${escapeHtml(emp.name)}</div>
+          <div class="lv">${jb.icon} Lv.${jb.lv} ${jb.job}</div>
+          <div class="team">TEAM ${emp.team}　今年 ${jb.exp} EXP</div>
+          <div><span class="ratio-badge tot">累計 ${ratioYear(emp.name) ?? '－'}%</span> <span class="ratio-badge">今月 ${ratioFor(emp.name) ?? '－'}%</span></div>
+        </div>
+      </div>
+      <div class="xpbar" style="height:8px;margin-top:12px;"><i style="width:${jb.pct}%"></i></div>
+      <div style="font-size:12px;color:var(--dim);margin-top:6px;">${jb.next ? '次の <b style="color:var(--cream)">'+JOBS[jb.lv+1]+'</b> まで あと <b style="color:var(--xp)">'+jb.toNext+' EXP</b>' : '最高ランクに到達！'}</div>
+      <div style="font-size:12px;color:var(--dim);margin-top:4px;">納期（2日分）未達成：累計 <b style="color:${missCnt.total? 'var(--danger)':'var(--xp)'}">${missCnt.total}回</b>（今月 ${missCnt.month}回）</div>
+    </div>
+    <div class="card">
+      <h2>🗺 進化の道のり</h2>
+      ${jobLadderHtml(jb.lv)}
+    </div>
+    <div class="card">
+      <h2>📈 能力バランス（直近30日）</h2>
+      <div class="radarwrap"><canvas id="detRadar" width="280" height="260"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>📊 直近14日 日次XP</h2>
+      <div class="chartwrap"><canvas id="detBars" width="300" height="160"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>📦 P数・売上実績（参考）</h2>
+      <div id="detPcount">${pcountHtml(emp.name)}</div>
+    </div>
+    <div class="card">
+      <h2>📝 記録履歴</h2>
+      <div id="detLogs">${logs.length? logs.slice(0,20).map(logHtml).join('') : '<div class="empty">まだ記録がありません</div>'}</div>
+    </div>
+  `;
+  drawAvatar($('#detCanvas'), emp.name, emp.team, jb.job, badge, 9);
+  drawRadar($('#detRadar'), [{values: CATS.map(c=> categoryAverages(emp.id,30)[c.key]), color:'#f5a623'}], 3);
+
+  const days = last14Dates();
+  const dailyXP = days.map(d=> logs.filter(l=>l.date===d).reduce((s,l)=>s+xpOfEntry(l),0));
+  drawBars($('#detBars'), days.map(d=>d.slice(5)), dailyXP, teamColorHex(emp.team));
+
+  $('#backToRoster').addEventListener('click', ()=> switchTab('roster'));
+}
+function pcountHtml(name){
+  const recs = pdailyForEmployee(name).slice().sort((a,b)=> b.date.localeCompare(a.date));
+  if(!recs.length) return '<div class="empty">まだ記録がありません</div>';
+  const showPrice = currentRole==='boss';
+  return recs.slice(0,20).map(r=> `<div class="log-item"><div class="d">${r.date}</div><div class="tags">${escapeHtml(r.site)}/${escapeHtml(r.category)}　${r.p}P${showPrice? ' × ¥'+r.price+'/P ＝ ¥'+r.amount.toLocaleString() : ''}</div></div>`).join('');
+}
+function logHtml(l){
+  const tags = CATS.filter(c=> l.scores[c.key]>0).map(c=> `${c.label}${'★'.repeat(l.scores[c.key])}`).join('　');
+  const raterName = l.rater==='boss'?'社長':l.rater==='teamA'?'泉原':l.rater==='teamB'?'山﨑':'';
+  return `<div class="log-item">
+    <div class="d">${l.date}${raterName? '　評価者: '+raterName : ''}</div>
+    <div class="tags">${tags || '（スコアなし）'}</div>
+    ${l.note? `<div class="note">${escapeHtml(l.note)}</div>` : ''}
+  </div>`;
+}
+function last14Dates(){
+  const out=[];
+  for(let i=13;i>=0;i--){
+    out.push(dateStrAdd(todayStr(), -i));
+  }
+  return out;
+}
+
+function renderTeam(){
+  const avgFor = (team)=>{
+    const ids = employees.filter(e=>e.team===team).map(e=>e.id);
+    return CATS.map(c=>{
+      const vals = ids.map(id=> categoryAverages(id,30)[c.key]).filter(v=>v>0);
+      return vals.length? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+    });
+  };
+  drawRadar($('#teamRadar'), [
+    {values: avgFor('A'), color:'#4d8fd6'},
+    {values: avgFor('B'), color:'#e0672c'}
+  ], 3);
+
+  const days = last14Dates();
+  const logs = allLogsFlat();
+  const totals = days.map(d=> logs.filter(l=>l.date===d).reduce((s,l)=>s+xpOfEntry(l),0));
+  drawBars($('#teamBars'), days.map(d=>d.slice(5)), totals, '#f5a623');
+}
+
+function renderSettings(){
+  const list = $('#empEditList');
+  list.innerHTML = employees.map(e=>`
+    <div class="emplist-row" data-id="${e.id}">
+      <input type="text" value="${escapeHtml(e.name)}" data-field="name">
+      <select data-field="team">
+        <option value="A" ${e.team==='A'?'selected':''}>TEAM A</option>
+        <option value="B" ${e.team==='B'?'selected':''}>TEAM B</option>
+        <option value="P" ${e.team==='P'?'selected':''}>サポートメンバー</option>
+      </select>
+      <button data-action="del">✕</button>
+    </div>
+  `).join('') || '<div class="empty">社員未登録</div>';
+
+  $$('.emplist-row', list).forEach(row=>{
+    const id = row.dataset.id;
+    row.querySelector('[data-field="name"]').addEventListener('change', async (e)=>{
+      const emp = employees.find(x=>x.id===id);
+      const oldName = emp.name;
+      const newName = e.target.value.trim() || emp.name;
+      emp.name = newName;
+      if(oldName!==newName && priceSettings[oldName]){
+        priceSettings[newName] = priceSettings[oldName];
+        delete priceSettings[oldName];
+        await storeSet('priceSettings', priceSettings);
+      }
+      await storeSet('employees', employees); renderRoster(); renderInputTab(); renderPriceSettings(); renderPcountSettings();
+    });
+    row.querySelector('[data-field="team"]').addEventListener('change', async (e)=>{
+      const emp = employees.find(x=>x.id===id);
+      emp.team = e.target.value;
+      emp.partTime = (e.target.value==='P');
+      await storeSet('employees', employees); renderRoster(); renderTeam(); renderPriceSettings(); renderPcountSettings();
+    });
+    row.querySelector('[data-action="del"]').addEventListener('click', async ()=>{
+      if(!confirm('この社員を削除しますか？（記録は残りますが表示されなくなります）')) return;
+      employees = employees.filter(x=>x.id!==id);
+      await storeSet('employees', employees);
+      renderSettings(); renderPriceSettings(); renderRoster(); renderInputTab(); renderTeam(); renderPcountSettings();
+    });
+  });
+  renderRoleSettings();
+  if(skillMap) $('#skillProcEdit').value = skillMap.procs.join('\n');
+  $('#pinBoss').value = settings.pins.boss || '';
+  $('#pinTeamA').value = settings.pins.teamA || '';
+  $('#pinTeamB').value = settings.pins.teamB || '';
+}
+
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function teamColor(team){ return team==='A' ? 'var(--teamA)' : team==='B' ? 'var(--teamB)' : 'var(--teamP)'; }
+function teamColorHex(team){ return team==='A' ? '#4d8fd6' : team==='B' ? '#e0672c' : '#9a8fae'; }
+
+// ---------- tabs ----------
+
+// ---------- グラフ（企業向けレポート表示） ----------
+// 金額は出さず、％とP数だけを表示する（一覧と同じく誰でも見られるため）
+const BIZ_COLOR = {A:'#257de0', B:'#f47230', P:'#8a8f99'};
+const BIZ_ONE = '#257de0';
+function bizTeamOf(name){ const e = employees.find(x=>x.name===name); return e ? e.team : 'P'; }
+function bizShares(entries){
+  const by = {}; let total = 0;
+  entries.forEach(e=>{ by[e.employeeName] = (by[e.employeeName]||0) + (e.amount||0); total += (e.amount||0); });
+  if(!total) return [];
+  return Object.keys(by).filter(n=>by[n]>0).map(n=>({name:n, team:bizTeamOf(n), pct: by[n]/total*100}))
+    .sort((a,b)=> b.pct-a.pct);
+}
+function bizNiceMax(v){ if(v<=0) return 1; const steps=[5,10,20,25,30,40,50,60,80,100]; return steps.find(s=>s>=v) || Math.ceil(v); }
+function bizTable(head, rows){
+  return `<details><summary>表で見る</summary><table><tr>${head.map((h,i)=>`<th class="${i?'n':''}">${h}</th>`).join('')}</tr>${
+    rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${i?'n':''}">${c}</td>`).join('')}</tr>`).join('')}</table></details>`;
+}
+function bizLegend(){
+  return `<div class="legend"><span><i style="background:${BIZ_COLOR.A}"></i>Aチーム</span><span><i style="background:${BIZ_COLOR.B}"></i>Bチーム</span></div>`;
+}
+function bizHBars(el, list, opt){
+  if(!list.length){ el.innerHTML = '<div class="none">まだ記録がありません</div>'; return; }
+  const max = opt.max || bizNiceMax(Math.max(...list.map(r=>r.pct)));
+  let h = opt.legend ? bizLegend() : '';
+  list.forEach((r,i)=>{
+    const col = opt.color || BIZ_COLOR[r.team] || BIZ_ONE;
+    const tip = `${escapeHtml(r.name)}${opt.legend?'（'+r.team+'チーム）':''}<br>${opt.tipLabel}：${r.pct.toFixed(1)}%${r.extra?'<br>'+r.extra:''}`;
+    h += `<div class="hb" data-tip="${tip.replace(/"/g,'&quot;')}"><div class="nm"><span class="rk">${opt.rank? (i+1):''}</span>${escapeHtml(r.name)}</div>
+      <div class="track"><div class="bar" style="width:${Math.min(100,r.pct/max*100)}%;background:${col}"></div></div>
+      <div class="val">${r.pct.toFixed(1)}%</div></div>`;
+  });
+  h += `<div class="axis"><span></span><div class="ticks">${[0,1,2,3,4].map(k=>`<span>${Math.round(max*k/4)}</span>`).join('')}</div><span>%</span></div>`;
+  h += bizTable(opt.rank?['順位・名前','割合']:['名前','割合'], list.map((r,i)=>[(opt.rank?(i+1)+'. ':'')+escapeHtml(r.name), r.pct.toFixed(1)+'%']));
+  el.innerHTML = h;
+}
+function renderCharts(){
+  const all = allPdailyFlat();
+  const year = todayStr().slice(0,4), month = todayStr().slice(0,7);
+  const yearE = all.filter(e=> e.date.slice(0,4)===year);
+  const monE = all.filter(e=> e.date.slice(0,7)===month);
+  const yearDays = new Set(yearE.map(e=>e.date)).size;
+  const monP = monE.reduce((s,e)=> s+(e.p||0), 0);
+
+  // 納期（今月）
+  const noukiRows = []; let nOk=0, nAll=0;
+  employees.filter(e=>!e.partTime).forEach(emp=>{
+    let ok=0, n=0;
+    Object.keys(noukiByDate).forEach(ds=>{
+      if(ds.slice(0,7)!==month) return;
+      const c = ((noukiByDate[ds]||{}).checks||{})[emp.id];
+      if(c===true){ ok++; n++; } else if(c===false){ n++; }
+    });
+    nOk+=ok; nAll+=n;
+    if(n) noukiRows.push({name:emp.name, team:emp.team, pct: ok/n*100, extra:`達成 ${ok}日 / ${n}日`});
+  });
+  noukiRows.sort((a,b)=> b.pct-a.pct);
+
+  $('#bizKpis').innerHTML = `
+    <div class="kpi"><div class="k">今年の稼働日</div><div class="v">${yearDays}<small>日</small></div></div>
+    <div class="kpi"><div class="k">今月のP数合計</div><div class="v">${monP.toLocaleString()}<small>P</small></div></div>
+    <div class="kpi"><div class="k">今月の納期達成率</div><div class="v">${nAll? Math.round(nOk/nAll*100):'－'}<small>${nAll?'%':''}</small></div></div>`;
+
+  bizHBars($('#bizYear'), bizShares(yearE), {legend:true, rank:true, tipLabel:'今年の累計'});
+  const monShares = bizShares(monE);
+  $('#bizMonthSub').textContent = `${Number(month.slice(5))}月の合計を100%とした割合`;
+  bizHBars($('#bizMonth'), monShares, {legend:true, rank:true, tipLabel:'今月'});
+
+  // 月ごとのチーム割合（100%積み上げ）
+  const months = [...new Set(yearE.map(e=>e.date.slice(0,7)))].sort();
+  const teamEl = $('#bizTeam');
+  if(!months.length){ teamEl.innerHTML = '<div class="none">まだ記録がありません</div>'; }
+  else{
+    let h = bizLegend(); const rows=[];
+    months.forEach(mk=>{
+      let a=0,b=0; yearE.forEach(e=>{ if(e.date.slice(0,7)!==mk) return; const t=bizTeamOf(e.employeeName); if(t==='A') a+=e.amount||0; else if(t==='B') b+=e.amount||0; });
+      const t=a+b; if(!t) return;
+      const pa=a/t*100, pb=100-pa; const lab=Number(mk.slice(5))+'月';
+      rows.push([lab, pa.toFixed(1)+'%', pb.toFixed(1)+'%']);
+      h += `<div class="sb"><div>${lab}</div><div class="seg">
+        <div style="width:${pa}%;background:${BIZ_COLOR.A}" data-tip="${lab}<br>Aチーム：${pa.toFixed(1)}%">${pa>=12?Math.round(pa)+'%':''}</div>
+        <div style="width:${pb}%;background:${BIZ_COLOR.B}" data-tip="${lab}<br>Bチーム：${pb.toFixed(1)}%">${pb>=12?Math.round(pb)+'%':''}</div></div></div>`;
+    });
+    h += bizTable(['月','Aチーム','Bチーム'], rows);
+    teamEl.innerHTML = h;
+  }
+
+  // 直近14稼働日のP数
+  const dEl = $('#bizDaily');
+  const pByDay = {}; all.forEach(e=>{ pByDay[e.date] = (pByDay[e.date]||0) + (e.p||0); });
+  const days = Object.keys(pByDay).sort().slice(-14);
+  if(!days.length){ dEl.innerHTML = '<div class="none">まだ記録がありません</div>'; }
+  else{
+    const vmax = Math.max(...days.map(d=>pByDay[d])) || 1;
+    const top = Math.ceil(vmax/4)*4 || 4;
+    const iMax = days.reduce((m,d,i)=> pByDay[d]>pByDay[days[m]]? i:m, 0);
+    let h = `<div class="vb">${days.map((d,i)=>{
+      const v=pByDay[d]; const show = (i===days.length-1 || i===iMax);
+      return `<div class="col" data-tip="${Number(d.slice(5,7))}/${Number(d.slice(8))}<br>P数：${v}P"><div class="bar" style="height:${v/top*100}%;background:${BIZ_ONE}"></div>${show?`<div class="lab" style="bottom:${v/top*100}%">${v}</div>`:''}</div>`;
+    }).join('')}</div><div class="vx">${days.map(d=>`<span>${Number(d.slice(8))}</span>`).join('')}</div>
+    <div class="axis" style="grid-template-columns:1fr"><span>目盛り：0〜${top}P（4分割）・下の数字は日付</span></div>`;
+    h += bizTable(['日付','P数'], days.map(d=>[d.slice(5).replace('-','/'), pByDay[d]+'P']));
+    dEl.innerHTML = h;
+  }
+
+  bizHBars($('#bizNouki'), noukiRows, {color:BIZ_ONE, max:100, tipLabel:'達成率'});
+  if(!noukiRows.length) $('#bizNouki').innerHTML = '<div class="none">今月の納期チェックはまだありません</div>';
+}
+(function bizTipSetup(){
+  let tip = null;
+  const show = (t, x, y)=>{
+    if(!tip){ tip = document.createElement('div'); tip.id='bizTip'; document.body.appendChild(tip); }
+    tip.innerHTML = t; tip.style.display='block';
+    const w = tip.offsetWidth, hgt = tip.offsetHeight;
+    tip.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, x - w/2)) + 'px';
+    tip.style.top = Math.max(6, y - hgt - 12) + 'px';
+  };
+  const hide = ()=>{ if(tip) tip.style.display='none'; };
+  document.addEventListener('mousemove', ev=>{
+    const el = ev.target.closest && ev.target.closest('#tab-charts [data-tip]');
+    if(el) show(el.dataset.tip, ev.clientX, ev.clientY); else hide();
+  });
+  document.addEventListener('click', ev=>{
+    const el = ev.target.closest && ev.target.closest('#tab-charts [data-tip]');
+    if(el){ const r = el.getBoundingClientRect(); show(el.dataset.tip, ev.clientX || r.left + r.width/2, ev.clientY || r.top); }
+    else hide();
+  });
+  window.addEventListener('scroll', hide, {passive:true});
+})();
+
+function switchTab(name){
+  $$('.tabs button').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
+  $$('section').forEach(s=> s.classList.toggle('active', s.id==='tab-'+name));
+  if(name==='team') renderTeam();
+  if(name==='charts') renderCharts();
+  if(name==='detail') renderDetail();
+  if(name==='pcount') renderPcountSettings();
+  if(name==='comment') renderComments();
+  if(name==='mission') renderMissions();
+  if(name==='skill') renderSkillMap();
+}
+
+// ---------- role login ----------
+function requireRole(allowed, cb){
+  if(currentRole && allowed.includes(currentRole)){ cb(); return; }
+  openLogin(cb, allowed);
+}
+function openLogin(cb, allowed){
+  const wrap = document.createElement('div');
+  wrap.className='pinbox';
+  wrap.innerHTML = `<div class="inner">
+    <h3>🔒 ログイン</h3>
+    ${['boss','teamA','teamB'].map(r=>`
+      <label class="f" style="text-align:left">${ROLE_LABEL[r]} PIN</label>
+      <input type="text" class="mono" id="try_${r}" maxlength="6" placeholder="PIN">
+      <button class="btn secondary" data-role="${r}" style="margin-top:6px;">${ROLE_LABEL[r]}でログイン</button>
+    `).join('<div style="height:10px"></div>')}
+    <button class="btn secondary" id="loginCancel" style="margin-top:14px;">キャンセル</button>
+  </div>`;
+  document.body.appendChild(wrap);
+  $$('button[data-role]', wrap).forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const r = btn.dataset.role;
+      const v = $('#try_'+r, wrap).value;
+      if(v === (settings.pins[r] || '')){
+        currentRole = r; updateRoleUI(); wrap.remove();
+        renderInputTab(); renderPcountSettings(); renderPriceSettings();
+        if(allowed && !allowed.includes(r)){
+          alert(ROLE_LABEL[r] + 'ではこの操作はできません');
+        } else if(cb){ cb(); }
+      } else { alert('PINが違います'); }
+    });
+  });
+  $('#loginCancel', wrap).addEventListener('click', ()=> wrap.remove());
+}
+function updateRoleUI(){
+  const btn = $('#bossBtn');
+  btn.classList.toggle('on', !!currentRole);
+  btn.textContent = currentRole ? ROLE_LABEL[currentRole] + ' ログイン中' : '🔒 ログイン';
+}
+
+// 次回の読み込み画面用に「今日より前で最新の稼働日」の個人ptを端末に保存しておく
+function saveLoadChart(){
+  try{
+    const today = todayStr();
+    const days = {};
+    for(let i=1;i<=7;i++){
+      const ds = dateStrAdd(today,-i);
+      if(!dayTotals().tot[ds]) continue;
+      days[ds] = employees.map(e=> ({name:e.name, team:e.team, pt:dailyPt(e.name, ds)||0}))
+        .filter(x=> x.pt>0).sort((a,b)=> b.pt-a.pt);
+    }
+    localStorage.setItem('skilllog_loadChart', JSON.stringify({savedAt:today, days}));
+  }catch(e){ console.error('saveLoadChart failed', e); }
+}
+
+// ---------- init ----------
+async function init(){
+  let emp = await storeGet('employees');
+  if(!emp){ emp = SEED_EMPLOYEES; await storeSet('employees', emp); }
+  employees = emp;
+
+  let s = await storeGet('settings');
+  if(!s || !s.pins){ s = {pins:{boss:'1125', teamA:'1111', teamB:'2222'}}; await storeSet('settings', s); }
+  settings = s;
+
+  // 能力評価ログ（このアプリ独自のデータ）は直近6ヶ月分を読み込む
+  const now = new Date();
+  const months = [];
+  for(let i=0;i<12;i++){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    months.push(localISO(d).slice(0,7));
+  }
+  // 評価ログ（直近6ヶ月）・納期チェック（直近12ヶ月）・役職ミッション（今月と先月）を並列で読み込む
+  await Promise.all([
+    ...months.slice(0,6).map(async mk=>{ const l = await storeGet('logs:'+mk); if(l) logsByMonth[mk] = l; }),
+    ...months.map(async mk=>{ const n = await storeGet('nouki_'+mk); if(n) Object.assign(noukiByDate, n); }),
+    ...months.slice(0,2).map(async mk=>{ const m = await storeGet('missions_'+mk); if(m) Object.assign(missionsByDate, m); }),
+    (async()=>{ rolesConfig = await storeGet('roles'); })(),
+    (async()=>{ skillMap = await storeGet('skillmap'); })()
+  ]);
+  if(!rolesConfig){ rolesConfig = defaultRoles(); }
+  if(!skillMap){ skillMap = defaultSkillMap(); }
+
+  $('#inpDate').value = todayStr();
+  $('#pcDate').value = todayStr();
+  $('#nkDate').value = todayStr();
+  populatePCountSelects();
+  renderRoster();
+  renderInputTab();
+  renderSettings();
+  renderPcountSettings();
+
+  // config/setup（単価設定）と pdata（日次P数）は「大本 P数管理」アプリと同じ場所を
+  // リアルタイム購読する。どちらかのアプリで更新すれば、もう一方にも即座に反映される。
+  onSnapshot(doc(db,'config','setup'), (snap)=>{
+    const raw = snap.exists() ? snap.data() : {};
+    const out = {};
+    Object.keys(raw).forEach(id=>{
+      const name = empNameById(id);
+      out[name] = (raw[id]||[]).map(r=> ({id:uid(), site:r.site||'', category:r.category||'', price:Number(r.unitPrice)||0}));
+    });
+    priceSettings = out;
+    renderPriceSettings();
+    renderPcountSettings();
+    renderRoster();
+    if(currentDetailId) renderDetail();
+  }, (err)=> console.error('config/setup onSnapshot error', err));
+
+  let lvChecked = false;
+  onSnapshot(collection(db,'pdata'), (snapshot)=>{
+    rebuildPdailyFromSnapshot(snapshot);
+    saveLoadChart();
+    if(!lvChecked){ lvChecked = true; setTimeout(checkLevelUps, 800); }
+    renderPcountSettings();
+    renderRoster();
+    if(currentDetailId) renderDetail();
+  }, (err)=> console.error('pdata onSnapshot error', err));
+
+  // 今月の納期チェック・役職ミッションはリアルタイム同期（日直が保存すると全員の画面にすぐ反映）
+  const curMk = todayStr().slice(0,7);
+  onSnapshot(doc(db,'skilllog','nouki_'+curMk), (snap)=>{
+    if(snap.exists()){ Object.assign(noukiByDate, snap.data().value||{}); renderRoster(); if(currentDetailId) renderDetail(); }
+  }, (err)=> console.error('nouki onSnapshot error', err));
+  onSnapshot(doc(db,'skilllog','missions_'+curMk), (snap)=>{
+    if(snap.exists()){ Object.assign(missionsByDate, snap.data().value||{}); renderMissions(); }
+  }, (err)=> console.error('missions onSnapshot error', err));
+
+  // 日付の自動更新：アプリを開きっぱなしで日付が変わっても、画面に戻ったときに「今日」に合わせる
+  let lastToday = todayStr();
+  const refreshDates = ()=>{
+    const t = todayStr();
+    if(t===lastToday) return;
+    ['#inpDate','#pcDate','#nkDate','#msDate'].forEach(sel=>{ const el=$(sel); if(el && (!el.value || el.value===lastToday)) el.value = t; });
+    lastToday = t;
+    renderRoster(); renderMissions();
+  };
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) refreshDates(); });
+  setInterval(refreshDates, 60000);
+
+  $('#nkSaveBtn').addEventListener('click', saveNouki);
+  $('#msDate').value = todayStr();
+  $('#msDate').addEventListener('change', renderMissions);
+  $('#saveRolesBtn').addEventListener('click', ()=> requireRole(['boss'], saveRoles));
+  $('#saveSkillProcBtn').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+    skillMap.procs = $('#skillProcEdit').value.split('\n').map(t=>t.trim()).filter(Boolean);
+    const ok = await storeSet('skillmap', skillMap);
+    if(!ok){ alert('保存に失敗しました'); return; }
+    renderSkillMap(); showToast('工程を保存しました');
+  }));
+  $('#nkDate').addEventListener('change', renderNoukiForm);
+
+  $$('.tabs button').forEach(b=> b.addEventListener('click', ()=> switchTab(b.dataset.tab)));
+  $('#saveLogBtn').addEventListener('click', ()=> requireRole(['boss','teamA','teamB'], saveLog));
+  $('#pcEmployee').addEventListener('change', updateSiteOptions);
+  $('#pcSaveBtn').addEventListener('click', savePdaily);
+  $('#genCommentBtn').addEventListener('click', renderComments);
+  $('#addEmpBtn').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+    employees.push({id:uid(), name:'新しい社員', team:'A'});
+    await storeSet('employees', employees);
+    renderSettings(); renderPriceSettings(); renderRoster(); renderInputTab(); renderPcountSettings();
+  }));
+  $('#savePinBtn').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+    settings.pins.boss = $('#pinBoss').value.trim() || settings.pins.boss;
+    settings.pins.teamA = $('#pinTeamA').value.trim() || settings.pins.teamA;
+    settings.pins.teamB = $('#pinTeamB').value.trim() || settings.pins.teamB;
+    await storeSet('settings', settings); showToast('PINを変更しました');
+  }));
+  $('#resetBtn').addEventListener('click', ()=> requireRole(['boss'], async ()=>{
+    if(!confirm('社員一覧・能力評価ログ・PIN設定をリセットします。単価設定(config/setup)とP数の日次記録(pdata)は「大本 P数管理」アプリと共有している本番データのため、ここではリセットしません。よろしいですか？')) return;
+    employees = SEED_EMPLOYEES.slice();
+    logsByMonth = {};
+    await storeSet('employees', employees);
+    settings = {pins:{boss:'1125', teamA:'1111', teamB:'2222'}};
+    await storeSet('settings', settings);
+    renderSettings(); renderRoster(); renderInputTab(); renderPcountSettings();
+    showToast('社員一覧・評価ログ・PINをリセットしました');
+  }));
+  $('#bossBtn').addEventListener('click', ()=>{
+    if(currentRole){ currentRole=null; updateRoleUI(); renderInputTab(); renderPcountSettings(); renderPriceSettings(); }
+    else { openLogin(null, null); }
+  });
+
+  $('#loading').hidden = true;
+  $('#app').hidden = false;
+}
+
+// 読み込みが固まった場合に、白紙のLOADING表示のままにせず状況を画面に出す
+function showLoadingDiag(msg){
+  const el = $('#loadingSub');
+  if(el) el.textContent = msg;
+}
+window.addEventListener('error', (e)=>{
+  if(!$('#app') || $('#app').hidden){
+    showLoadingDiag('エラー: ' + (e.message || '不明なエラー') + '\n通信環境を確認して再読み込みしてください。');
+  }
+});
+window.addEventListener('unhandledrejection', (e)=>{
+  if(!$('#app') || $('#app').hidden){
+    showLoadingDiag('エラー: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)) + '\n通信環境を確認して再読み込みしてください。');
+  }
+});
+setTimeout(()=>{
+  if($('#app') && $('#app').hidden){
+    showLoadingDiag('読み込みに時間がかかっています。Wi-Fi/モバイル通信をご確認のうえ、\n画面を下に引っぱって再読み込みしてください。');
+  }
+}, 8000);
+
+init().catch(err=>{
+  console.error(err);
+  showLoadingDiag('エラー: ' + (err && err.message ? err.message : String(err)) + '\n再読み込みしてください。');
+});
+})();
+})();
+</script>
+</body>
+</html>
