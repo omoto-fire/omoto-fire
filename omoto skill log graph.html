@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="育成ログ">
-<title>大本鉄筋 育成ログ（グラフ版）</title>
+<title>大本鉄筋 育成ログ（ダッシュボード版）</title>
 <link rel="apple-touch-icon" href="skilllog-icon-180.png">
 <link rel="icon" type="image/png" href="skilllog-icon-540.png">
 <meta name="theme-color" content="#171b24">
@@ -264,6 +264,68 @@
     section{display:none !important;} #tab-charts{display:block !important;}
     #bizReportCard{border:none !important;}
   }
+
+  /* ---------- ホーム（ダッシュボード） ---------- */
+  #tab-home{--dc:#1e2431;--dc2:#262d3c;--dl:#323b4d;--tx:#eef1f6;--tx2:#a3acbd;--tx3:#727c90;--up:#3ecf8e;--dn:#ff6b6b;--hl:#4c9bff;}
+  #tab-home .dh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  #tab-home .dh .w2{grid-column:span 2;}
+  @media(min-width:760px){ #tab-home .dh{grid-template-columns:repeat(4,minmax(0,1fr));} #tab-home .dh .w2m{grid-column:span 2;} }
+  #tab-home .dc{background:var(--dc);border:1px solid var(--dl);border-radius:14px;padding:14px;color:var(--tx);position:relative;cursor:pointer;transition:transform .12s, border-color .12s;min-width:0;}
+  #tab-home .dc:active{transform:scale(.98);border-color:var(--hl);}
+  #tab-home .dc.nogo{cursor:default;} #tab-home .dc.nogo:active{transform:none;border-color:var(--dl);}
+  #tab-home .dc .t{font-size:12px;font-weight:700;color:var(--tx2);display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 8px;}
+  #tab-home .dc .t .go{color:var(--tx3);font-size:15px;line-height:1;}
+  #tab-home .big{font-size:28px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.5px;}
+  #tab-home .big small{font-size:13px;font-weight:700;color:var(--tx2);margin-left:2px;}
+  #tab-home .pill{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;margin-top:6px;}
+  #tab-home .pill.up{background:rgba(62,207,142,.15);color:var(--up);} #tab-home .pill.dn{background:rgba(255,107,107,.15);color:var(--dn);} #tab-home .pill.eq{background:var(--dc2);color:var(--tx2);}
+  #tab-home .cap{font-size:11px;color:var(--tx3);margin-top:4px;}
+  #tab-home svg{display:block;width:100%;height:auto;overflow:visible;}
+  #tab-home svg text{font-family:'Zen Kaku Gothic New',sans-serif;}
+  #tab-home .kp{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  #tab-home .kp .ring{width:56px;flex:0 0 56px;}
+  #tab-home .spark{margin-top:8px;height:30px;}
+  #tab-home .adv{background:linear-gradient(135deg,#1f2c45,#1e2431 60%);border-color:#2f4a78;}
+  #tab-home .adv ul{list-style:none;margin:0;padding:0;}
+  #tab-home .adv li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.6;padding:7px 0;border-top:1px solid rgba(255,255,255,.06);}
+  #tab-home .adv li:first-child{border-top:none;padding-top:0;}
+  #tab-home .adv li i{font-style:normal;flex:0 0 22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;margin-top:1px;}
+  #tab-home .adv li i.g{background:rgba(62,207,142,.18);color:var(--up);} #tab-home .adv li i.r{background:rgba(255,107,107,.18);color:var(--dn);} #tab-home .adv li i.b{background:rgba(76,155,255,.18);color:var(--hl);} #tab-home .adv li i.y{background:rgba(255,193,77,.18);color:#ffc14d;}
+  #tab-home .adv b{color:#fff;}
+  #tab-home .lg{display:flex;gap:14px;font-size:11px;color:var(--tx2);margin-bottom:6px;flex-wrap:wrap;}
+  #tab-home .lg span{display:inline-flex;align-items:center;gap:5px;}
+  #tab-home .lg i{width:14px;height:3px;border-radius:2px;display:inline-block;}
+  #tab-home .cmp{width:100%;border-collapse:collapse;font-size:12.5px;}
+  #tab-home .cmp th{color:var(--tx3);font-weight:700;font-size:11px;text-align:right;padding:4px 0;}
+  #tab-home .cmp th:first-child,#tab-home .cmp td:first-child{text-align:left;}
+  #tab-home .cmp td{padding:7px 0;border-top:1px solid var(--dl);text-align:right;font-variant-numeric:tabular-nums;}
+  #tab-home .cmp td.d.up{color:var(--up);font-weight:800;} #tab-home .cmp td.d.dn{color:var(--dn);font-weight:800;} #tab-home .cmp td.d.eq{color:var(--tx2);}
+  #tab-home .rk5{display:grid;grid-template-columns:18px 64px 1fr 44px;gap:6px;align-items:center;font-size:12.5px;margin:6px 0;}
+  #tab-home .rk5 .n{color:var(--tx3);font-weight:800;text-align:right;}
+  #tab-home .rk5 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  #tab-home .rk5 .tr{height:8px;background:var(--dc2);border-radius:4px;overflow:hidden;}
+  #tab-home .rk5 .tr i{display:block;height:100%;border-radius:4px;}
+  #tab-home .rk5 .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;}
+  #tab-home .rk5 .mv{font-size:10px;color:var(--tx3);margin-left:3px;}
+  #tab-home .mem{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;}
+  #tab-home .mem::-webkit-scrollbar{display:none;}
+  #tab-home .mb{flex:0 0 92px;background:var(--dc2);border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer;border:1px solid transparent;}
+  #tab-home .mb:active{border-color:var(--hl);}
+  #tab-home .mb .av{width:40px;height:40px;border-radius:50%;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;color:#fff;}
+  #tab-home .mb .nm{font-size:12.5px;font-weight:800;}
+  #tab-home .mb .lv{font-size:10.5px;color:var(--tx2);margin-top:1px;}
+  #tab-home .mb .pc{font-size:11px;margin-top:4px;font-variant-numeric:tabular-nums;color:var(--tx);}
+  #tab-home .mb .xp{height:4px;background:#11151d;border-radius:2px;margin:6px 4px 0;overflow:hidden;} #tab-home .mb .xp i{display:block;height:100%;background:var(--up);}
+  #tab-home .sc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+  @media(min-width:760px){ #tab-home .sc{grid-template-columns:repeat(9,minmax(0,1fr));} }
+  #tab-home .sc button{background:var(--dc2);border:1px solid var(--dl);color:var(--tx);border-radius:12px;padding:12px 4px;font-size:12px;font-weight:800;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;}
+  #tab-home .sc button:active{border-color:var(--hl);}
+  #tab-home .sc button span{font-size:18px;line-height:1;}
+  #tab-home .hello{display:flex;justify-content:space-between;align-items:flex-end;margin:0 2px 10px;}
+  #tab-home .hello .d{font-size:12px;color:var(--tx3);}
+  #tab-home .hello .h{font-size:18px;font-weight:900;color:var(--tx);}
+  #tab-home .sec{font-size:12px;font-weight:800;color:var(--tx3);margin:16px 2px 8px;letter-spacing:1px;}
+  #tab-charts .biz.flash{box-shadow:0 0 0 3px #4c9bff;transition:box-shadow .3s;}
 </style>
 </head>
 <body>
@@ -364,7 +426,8 @@
   </header>
 
   <nav class="tabs">
-    <button data-tab="charts" class="active">グラフ</button>
+    <button data-tab="home" class="active">ホーム</button>
+    <button data-tab="charts">グラフ</button>
     <button data-tab="roster">一覧</button>
     <button data-tab="mission">役職</button>
     <button data-tab="input">記録</button>
@@ -405,7 +468,18 @@
   </section>
 
 
-  <section id="tab-charts" class="active">
+  <section id="tab-home" class="active">
+    <div class="hello"><div><div class="d" id="dhDate"></div><div class="h">ダッシュボード</div></div><div class="d" id="dhAsOf"></div></div>
+    <div class="dh" id="dhTop"></div>
+    <div class="sec">先月とくらべる</div>
+    <div class="dh" id="dhMid"></div>
+    <div class="sec">メンバー（タップで個人ページ）</div>
+    <div class="dc nogo"><div class="mem" id="dhMem"></div></div>
+    <div class="sec">ページへ移動</div>
+    <div class="sc" id="dhNav"></div>
+  </section>
+
+  <section id="tab-charts">
     <div class="kpis" id="bizKpis"></div>
     <div class="biz">
       <h3>今月の着地見込み</h3>
@@ -1613,6 +1687,7 @@ function jobLadderHtml(curLv){
 }
 function renderRoster(){
   if(document.querySelector('#tab-charts.active')) { try{ renderCharts(); }catch(e){ console.error(e); } }
+  if(document.querySelector('#tab-home.active')) { try{ renderHome(); }catch(e){ console.error('home', e); } }
   const lad = $('#jobLadder'); if(lad) lad.innerHTML = jobLadderHtml(0);
   renderNouki();
   const grid = $('#rosterGrid');
@@ -2072,11 +2147,183 @@ function renderBizReport(){
   window.addEventListener('scroll', hide, {passive:true});
 })();
 
+
+// ---------- ホーム（ダッシュボード） ----------
+// 金額は出さず、P数と％だけ。アドバイスはページが数字から自動で作る（決まったルール）
+const DH = {A:'#3d8bfd', B:'#ff7a3d', P:'#8a8f99', now:'#4c9bff', prev:'#7d879b'};
+function dhGo(tab, sel){
+  switchTab(tab);
+  window.scrollTo({top:0});
+  if(sel){ setTimeout(()=>{ const el = document.querySelector(sel); if(!el) return; const card = el.closest('.biz')||el.closest('.card')||el;
+    card.scrollIntoView({behavior:'smooth', block:'start'}); card.classList.add('flash'); setTimeout(()=>card.classList.remove('flash'), 1400); }, 120); }
+}
+function dhPill(pct, unit){
+  if(pct===null || !isFinite(pct)) return '<span class="pill eq">比較なし</span>';
+  const r = Math.round(pct*10)/10; const u = unit||'%';
+  return r>0 ? `<span class="pill up">▲${Math.abs(r)}${u}</span>` : r<0 ? `<span class="pill dn">▼${Math.abs(r)}${u}</span>` : `<span class="pill eq">±0${u}</span>`;
+}
+function dhRing(pct, col){
+  const r=22, c=2*Math.PI*r, v=Math.max(0,Math.min(100,pct||0));
+  return `<svg class="ring" viewBox="0 0 56 56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="#2c3445" stroke-width="7"/>
+    <circle cx="28" cy="28" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}" transform="rotate(-90 28 28)"/>
+    <text x="28" y="32" text-anchor="middle" font-size="12" font-weight="900" fill="#eef1f6">${pct===null?'－':Math.round(v)+'%'}</text></svg>`;
+}
+function dhSpark(vals, col){
+  if(vals.length<2) return '';
+  const W=200,H=30, mx=Math.max(...vals)||1, step=W/(vals.length-1);
+  const pts = vals.map((v,i)=>`${(i*step).toFixed(1)},${(H-2-(v/mx)*(H-6)).toFixed(1)}`);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts.join(' ')}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <circle cx="${(vals.length-1)*step}" cy="${H-2-(vals[vals.length-1]/mx)*(H-6)}" r="3" fill="${col}"/></svg>`;
+}
+function dhNouki(mk, empIds){
+  let ok=0,n=0; Object.keys(noukiByDate).forEach(ds=>{ if(ds.slice(0,7)!==mk) return; const ch=(noukiByDate[ds]||{}).checks||{};
+    empIds.forEach(id=>{ if(ch[id]===true){ok++;n++;} else if(ch[id]===false) n++; }); });
+  return n? ok/n*100 : null;
+}
+function dhTeamShare(entries){
+  let a=0,b=0; entries.forEach(e=>{ const t=bizTeamOf(e.employeeName); if(t==='A') a+=e.amount||0; else if(t==='B') b+=e.amount||0; });
+  return (a+b)? a/(a+b)*100 : null;
+}
+function renderHome(){
+  if(!$('#dhTop')) return;
+  const all = allPdailyFlat();
+  const today = todayStr(), month = today.slice(0,7), prev = bizPrevMonth(month), year = today.slice(0,4);
+  const wd = ['日','月','火','水','木','金','土'][new Date(today+'T00:00:00').getDay()];
+  $('#dhDate').textContent = `${Number(month.slice(5))}月${Number(today.slice(8))}日（${wd}）`;
+  const pByDay = {}; all.forEach(e=>{ pByDay[e.date]=(pByDay[e.date]||0)+(e.p||0); });
+  const days = Object.keys(pByDay).sort();
+  const last = days[days.length-1];
+  $('#dhAsOf').textContent = last ? `記録は ${Number(last.slice(5,7))}/${Number(last.slice(8))} まで` : '';
+  const curDaysL = days.filter(d=>d.slice(0,7)===month), prevDaysL = days.filter(d=>d.slice(0,7)===prev);
+  const sum = (arr)=> arr.reduce((s,d)=>s+pByDay[d],0);
+  const curP = sum(curDaysL), prevP = sum(prevDaysL);
+  const lastDom = last && last.slice(0,7)===month ? Number(last.slice(8)) : Number(today.slice(8));
+  const prevSameP = sum(prevDaysL.filter(d=>Number(d.slice(8))<=lastDom));
+  const perDay = curDaysL.length ? curP/curDaysL.length : 0, prevPerDay = prevDaysL.length ? prevP/prevDaysL.length : 0;
+  const proj = prevDaysL.length ? Math.round(perDay*prevDaysL.length) : null;
+  const regular = employees.filter(e=>!e.partTime);
+  const nkNow = dhNouki(month, regular.map(e=>e.id)), nkPrev = dhNouki(prev, regular.map(e=>e.id));
+  const monE = all.filter(e=>e.date.slice(0,7)===month), prevE = all.filter(e=>e.date.slice(0,7)===prev);
+  const aNow = dhTeamShare(monE), aPrev = dhTeamShare(prevE);
+  const monSh = bizShares(monE), prevRank = bizRankMap(bizShares(prevE));
+  const yearDays = days.filter(d=>d.slice(0,4)===year).length;
+
+  // ---- ひとこと（ルールで自動作成） ----
+  const adv = [];
+  if(proj!==null && prevP){
+    if(proj>=prevP) adv.push(['g','↗',`このペースなら今月は約<b>${proj}P</b>で、先月の${prevP}Pを超える見込みです。`]);
+    else{
+      const remain = prevDaysL.length - curDaysL.length;
+      if(remain>0) adv.push(['y','!',`先月の${prevP}Pまであと<b>${prevP-curP}P</b>。残り${remain}稼働日なら1日平均<b>${Math.ceil((prevP-curP)/remain)}P</b>で届きます（今月の平均は${perDay.toFixed(1)}P）。`]);
+      else adv.push(['y','!',`今月は${curP}Pで、先月の${prevP}Pに対して${Math.round((curP/prevP-1)*100)}%です。`]);
+    }
+  }
+  if(last && last.slice(0,7)===month && curDaysL.length>=3){
+    const lv = pByDay[last], diff = Math.round((lv/perDay-1)*100);
+    adv.push([diff>=0?'g':'b', diff>=0?'▲':'▼', `直近の${Number(last.slice(5,7))}/${Number(last.slice(8))}は<b>${lv}P</b>で、今月の1日平均より${diff>=0?diff+'%多い':Math.abs(diff)+'%少ない'}日でした。`]);
+  }
+  if(aNow!==null && aPrev!==null){
+    const d = Math.round(aNow-aPrev);
+    adv.push(['b','⇄', Math.abs(d)>=3 ? `今月はAチーム${Math.round(aNow)}%・Bチーム${Math.round(100-aNow)}%。先月より${d>0?'A':'B'}チームの割合が${Math.abs(d)}ポイント増えています。` : `A・Bチームの割合は先月とほぼ同じ（A ${Math.round(aNow)}%・B ${Math.round(100-aNow)}%）です。`]);
+  }
+  let riser=null; monSh.forEach((r,i)=>{ const b=prevRank[r.name]; if(b && b-(i+1)>0 && (!riser || b-(i+1)>riser.d)) riser={name:r.name,d:b-(i+1)}; });
+  if(riser) adv.push(['g','★',`今月いちばん順位を上げたのは<b>${escapeHtml(riser.name)}さん</b>（先月から▲${riser.d}）。`]);
+  const near = regular.map(e=>({e, j:currentJob(e)})).filter(x=>x.j.next && x.j.toNext<=60).sort((a,b)=>a.j.toNext-b.j.toNext)[0];
+  if(near) adv.push(['g','↑',`<b>${escapeHtml(near.e.name)}さん</b>はあと${near.j.toNext}EXPでLv.${near.j.lv+1}です。`]);
+  const tch = (noukiByDate[today]||{}).checks;
+  if(!tch || !Object.keys(tch).length) adv.push(['y','✓','今日の納期チェックはまだです。日直さんは「一覧」から入力できます。']);
+  else if(nkNow===100) adv.push(['g','✓','今月の納期（2日分）は全員達成が続いています。']);
+  if(month.slice(5)==='12'){ const left = new Date(Number(year),11,31).getDate()-Number(today.slice(8)); adv.push(['b','◆',`今年のレベルは賞与の参考です。年末まであと${left}日で、1月1日に全員Lv.1に戻ります。`]); }
+
+  const dc = (cls, go, title, body)=> `<div class="dc ${cls}" ${go?`data-go="${go}"`:''}><div class="t"><span>${title}</span>${go?'<span class="go">›</span>':''}</div>${body}</div>`;
+  const spark = days.slice(-14).map(d=>pByDay[d]);
+  const samePct = prevSameP ? (curP/prevSameP-1)*100 : null;
+  const projPct = (proj!==null && prevP) ? (proj/prevP-1)*100 : null;
+  let top = '';
+  top += dc('', 'charts|#bizDaily', '今月のP数', `<div class="big">${curP.toLocaleString()}<small>P</small></div>${dhPill(samePct)}<div class="cap">先月の同じ日まで（${prevSameP}P）との比較</div>${dhSpark(spark, DH.now)}`);
+  top += dc('', 'charts|#bizForecast', '月末の着地見込み', `<div class="kp"><div><div class="big">${proj??'－'}<small>${proj!==null?'P':''}</small></div>${dhPill(projPct)}</div>${dhRing(prevP&&proj!==null? proj/prevP*100:null, projPct!==null&&projPct>=0?'#3ecf8e':'#ffc14d')}</div><div class="cap">先月の実績 ${prevP}P を100%として</div>`);
+  top += dc('', 'roster', '今月の納期達成率', `<div class="kp"><div><div class="big">${nkNow===null?'－':Math.round(nkNow)}<small>${nkNow===null?'':'%'}</small></div>${dhPill(nkNow!==null&&nkPrev!==null? nkNow-nkPrev:null,'pt')}</div>${dhRing(nkNow, '#3ecf8e')}</div><div class="cap">先月 ${nkPrev===null?'－':Math.round(nkPrev)+'%'}</div>`);
+  top += dc('', 'charts|#bizDaily', '1日あたりのP数', `<div class="big">${perDay.toFixed(1)}<small>P</small></div>${dhPill(prevPerDay? (perDay/prevPerDay-1)*100:null)}<div class="cap">先月 ${prevPerDay.toFixed(1)}P ・ 今年の稼働 ${yearDays}日</div>`);
+  top += `<div class="dc adv nogo w2 w2m" style="grid-column:1/-1"><div class="t"><span>💡 今日のひとこと（数字から自動）</span></div><ul>${
+    (adv.length?adv:[['b','i','記録がたまると、ここに進み具合のひとことが出ます。']]).slice(0,5).map(a=>`<li><i class="${a[0]}">${a[1]}</i><div>${a[2]}</div></li>`).join('')}</ul></div>`;
+  $('#dhTop').innerHTML = top;
+
+  // ---- 先月とくらべる ----
+  // 累計P（日ごと）：今月と先月
+  const cum = (list)=>{ let c=0; return list.map(d=>{ c+=pByDay[d]; return {x:Number(d.slice(8)), y:c}; }); };
+  const cN = cum(curDaysL), cP = cum(prevDaysL);
+  const ymax = bizNiceMax(Math.max(prevP, proj||0, curP, 1)/10)*10 || 10;
+  const W=320,H=150,L=30,R=8,T=8,B=20, xs=(x)=>L+(x-1)/30*(W-L-R), ys=(y)=>T+(1-y/ymax)*(H-T-B);
+  let lc = `<svg viewBox="0 0 ${W} ${H}">`;
+  [0,1,2,3,4].forEach(k=>{ const y=ymax*k/4; lc+=`<line x1="${L}" x2="${W-R}" y1="${ys(y)}" y2="${ys(y)}" stroke="#2c3445" stroke-width="1"/><text x="${L-5}" y="${ys(y)+3.5}" text-anchor="end" font-size="9" fill="#727c90">${Math.round(y)}</text>`; });
+  [1,10,20,31].forEach(x=>{ lc+=`<text x="${xs(x)}" y="${H-5}" text-anchor="middle" font-size="9" fill="#727c90">${x}日</text>`; });
+  const path = (pts)=> pts.length? 'M'+pts.map(p=>`${xs(p.x).toFixed(1)},${ys(p.y).toFixed(1)}`).join(' L'):'';
+  if(cP.length) lc += `<path d="${path(cP)}" fill="none" stroke="${DH.prev}" stroke-width="2" stroke-dasharray="4 3"/>`;
+  if(cN.length){
+    const lp=cN[cN.length-1];
+    lc += `<path d="${path([{x:1,y:0}].concat(cN))} L${xs(lp.x)},${ys(0)} L${xs(1)},${ys(0)}Z" fill="${DH.now}" opacity=".12"/>`;
+    lc += `<path d="${path(cN)}" fill="none" stroke="${DH.now}" stroke-width="2.5"/>`;
+    lc += `<circle cx="${xs(lp.x)}" cy="${ys(lp.y)}" r="3.5" fill="${DH.now}"/><text x="${xs(lp.x)-6}" y="${ys(lp.y)-7}" text-anchor="end" font-size="10.5" font-weight="900" fill="#eef1f6">${lp.y}P</text>`;
+  }
+  if(cP.length){ const pp=cP[cP.length-1]; lc += `<text x="${Math.min(xs(pp.x),W-R)}" y="${ys(pp.y)-6}" text-anchor="end" font-size="9.5" fill="#a3acbd">先月 ${pp.y}P</text>`; }
+  lc += '</svg>';
+  let mid = dc('w2 w2m', 'charts|#bizForecast', 'P数の積み上げ（今月と先月）',
+    `<div class="lg"><span><i style="background:${DH.now}"></i>今月</span><span><i style="background:${DH.prev}"></i>先月（点線）</span></div>${lc}`);
+
+  // 比較表
+  const row = (lab, a, b, d, u)=> `<tr><td>${lab}</td><td>${a}</td><td>${b}</td><td class="d ${d===null?'eq':d>0?'up':d<0?'dn':'eq'}">${d===null?'－':(d>0?'▲':d<0?'▼':'±')+Math.abs(Math.round(d*10)/10)+u}</td></tr>`;
+  mid += dc('w2 w2m', 'charts|#bizTeam', '先月との比較',
+    `<table class="cmp"><tr><th></th><th>今月</th><th>先月</th><th>差</th></tr>
+      ${row('同じ日までのP数', curP+'P', prevSameP+'P', samePct, '%')}
+      ${row('1日あたりP数', perDay.toFixed(1)+'P', prevPerDay.toFixed(1)+'P', prevPerDay?(perDay/prevPerDay-1)*100:null, '%')}
+      ${row('稼働日（記録）', curDaysL.length+'日', prevDaysL.length+'日', curDaysL.length-prevDaysL.length, '日')}
+      ${row('納期達成率', nkNow===null?'－':Math.round(nkNow)+'%', nkPrev===null?'－':Math.round(nkPrev)+'%', (nkNow!==null&&nkPrev!==null)?nkNow-nkPrev:null, 'pt')}
+      ${row('Aチームの割合', aNow===null?'－':Math.round(aNow)+'%', aPrev===null?'－':Math.round(aPrev)+'%', (aNow!==null&&aPrev!==null)?aNow-aPrev:null, 'pt')}</table>`);
+
+  // チーム割合ドーナツ
+  const donut = (pa, size)=>{ const r=34, c=2*Math.PI*r; if(pa===null) return '<div class="cap">記録なし</div>';
+    return `<svg viewBox="0 0 90 90" style="max-width:${size}px;margin:0 auto"><circle cx="45" cy="45" r="${r}" fill="none" stroke="${DH.B}" stroke-width="12"/>
+      <circle cx="45" cy="45" r="${r}" fill="none" stroke="${DH.A}" stroke-width="12" stroke-dasharray="${c*pa/100} ${c}" transform="rotate(-90 45 45)"/>
+      <text x="45" y="43" text-anchor="middle" font-size="10" fill="#a3acbd">A</text><text x="45" y="57" text-anchor="middle" font-size="15" font-weight="900" fill="#eef1f6">${Math.round(pa)}%</text></svg>`; };
+  mid += dc('', 'charts|#bizTeam', '今月のチーム割合', `<div class="lg"><span><i style="background:${DH.A}"></i>A</span><span><i style="background:${DH.B}"></i>B</span></div>${donut(aNow,120)}<div class="cap" style="text-align:center">先月 A ${aPrev===null?'－':Math.round(aPrev)+'%'}</div>`);
+
+  // 直近14日の棒
+  const d14 = days.slice(-14); let bc='';
+  if(d14.length){ const mx=Math.max(...d14.map(d=>pByDay[d]))||1, bw=200/d14.length;
+    bc = `<svg viewBox="0 0 200 110">${d14.map((d,i)=>{ const v=pByDay[d], h=v/mx*80, isL=i===d14.length-1;
+      return `<rect x="${i*bw+bw*.22}" y="${92-h}" width="${bw*.56}" height="${h}" rx="2" fill="${isL?DH.now:'#3a4a66'}"/>${isL?`<text x="${i*bw+bw/2}" y="${86-h}" text-anchor="middle" font-size="10" font-weight="900" fill="#eef1f6">${v}</text>`:''}<text x="${i*bw+bw/2}" y="106" text-anchor="middle" font-size="7.5" fill="#727c90">${Number(d.slice(8))}</text>`; }).join('')}</svg>`; }
+  mid += dc('', 'charts|#bizDaily', '直近14稼働日のP数', bc || '<div class="cap">記録なし</div>');
+
+  // 今月ランキング上位5
+  const r5 = monSh.slice(0,5), m5 = r5.length? r5[0].pct:1;
+  mid += dc('w2 w2m', 'charts|#bizMonth', '今月の貢献度 上位5人', r5.map((r,i)=>{ const b=prevRank[r.name]; const mv = !b?'new': b>i+1?'▲'+(b-i-1): b<i+1?'▼'+(i+1-b):'→';
+    return `<div class="rk5"><span class="n">${i+1}</span><span class="nm">${escapeHtml(r.name)}<span class="mv">${mv}</span></span><span class="tr"><i style="width:${r.pct/m5*100}%;background:${DH[r.team]||DH.P}"></i></span><span class="v">${r.pct.toFixed(1)}%</span></div>`; }).join('') || '<div class="cap">記録なし</div>');
+  $('#dhMid').innerHTML = mid;
+
+  // ---- メンバー ----
+  const ord = regular.slice().sort((a,b)=> (ratioYear(b.name)||0)-(ratioYear(a.name)||0)).concat(employees.filter(e=>e.partTime));
+  $('#dhMem').innerHTML = ord.map(e=>{ const j=currentJob(e); const m = ratioFor(e.name);
+    return `<div class="mb" data-emp="${e.id}"><div class="av" style="background:${DH[e.team]||DH.P}">${escapeHtml((e.name||'?').slice(0,1))}</div><div class="nm">${escapeHtml(e.name)}</div><div class="lv">Lv.${j.lv} ${j.job}</div><div class="pc">今月 ${m??'－'}%</div><div class="xp"><i style="width:${j.pct}%"></i></div></div>`; }).join('');
+
+  // ---- ページへ移動 ----
+  const nav = [['charts','📊','グラフ'],['roster','👷','一覧'],['input','✏️','記録'],['pcount','🔢','P数'],['mission','🎖','役職'],['skill','🧩','スキル'],['team','👥','チーム'],['comment','💬','コメント'],['settings','⚙️','設定']];
+  $('#dhNav').innerHTML = nav.map(n=>`<button data-tab="${n[0]}"><span>${n[1]}</span>${n[2]}</button>`).join('');
+}
+(function dhSetup(){
+  document.addEventListener('click', ev=>{
+    const home = document.getElementById('tab-home'); if(!home || !home.contains(ev.target)) return;
+    const mb = ev.target.closest('.mb[data-emp]'); if(mb){ currentDetailId = mb.dataset.emp; switchTab('detail'); renderDetail(); window.scrollTo({top:0}); return; }
+    const nb = ev.target.closest('#dhNav button'); if(nb){ dhGo(nb.dataset.tab); return; }
+    const c = ev.target.closest('.dc[data-go]'); if(c){ const [t,sel] = c.dataset.go.split('|'); dhGo(t, sel); }
+  });
+})();
+
 function switchTab(name){
   $$('.tabs button').forEach(b=> b.classList.toggle('active', b.dataset.tab===name));
   $$('section').forEach(s=> s.classList.toggle('active', s.id==='tab-'+name));
   if(name==='team') renderTeam();
   if(name==='charts') renderCharts();
+  if(name==='home') renderHome();
   if(name==='detail') renderDetail();
   if(name==='pcount') renderPcountSettings();
   if(name==='comment') renderComments();
