@@ -2276,7 +2276,7 @@ function renderHome(){
     `<table class="cmp"><tr><th></th><th>今月</th><th>先月</th><th>差</th></tr>
       ${row('同じ日までのP数', curP+'P', prevSameP+'P', samePct, '%')}
       ${row('1日あたりP数', perDay.toFixed(1)+'P', prevPerDay.toFixed(1)+'P', prevPerDay?(perDay/prevPerDay-1)*100:null, '%')}
-      ${row('稼働日（記録）', curDaysL.length+'日', prevDaysL.length+'日', curDaysL.length-prevDaysL.length, '日')}
+      <tr><td>稼働日（記録）</td><td>${curDaysL.length}日</td><td>${prevDaysL.length}日</td><td class="d eq">月の途中</td></tr>
       ${row('納期達成率', nkNow===null?'－':Math.round(nkNow)+'%', nkPrev===null?'－':Math.round(nkPrev)+'%', (nkNow!==null&&nkPrev!==null)?nkNow-nkPrev:null, 'pt')}
       ${row('Aチームの割合', aNow===null?'－':Math.round(aNow)+'%', aPrev===null?'－':Math.round(aPrev)+'%', (aNow!==null&&aPrev!==null)?aNow-aPrev:null, 'pt')}</table>`);
 
