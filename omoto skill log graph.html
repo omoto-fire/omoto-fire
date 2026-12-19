@@ -2229,16 +2229,16 @@ function renderHome(){
     adv.push(['b','⇄', Math.abs(d)>=3 ? `今月はAチーム${Math.round(aNow)}%・Bチーム${Math.round(100-aNow)}%。先月より${d>0?'A':'B'}チームの割合が${Math.abs(d)}ポイント増えています。` : `A・Bチームの割合は先月とほぼ同じ（A ${Math.round(aNow)}%・B ${Math.round(100-aNow)}%）です。`]);
   }
   let riser=null; monSh.forEach((r,i)=>{ const b=prevRank[r.name]; if(b && b-(i+1)>0 && (!riser || b-(i+1)>riser.d)) riser={name:r.name,d:b-(i+1)}; });
-  // 支えてくれた人をほめる（社長の指示：山﨑さんが多い日は伊藤さん、泉原さんが多い日は都田さんが支えている）
+  // 支えてくれた人をほめる（本人のふだんの1日より2割以上多い日。金額は表示しない）（社長の指示：山﨑さんが多い日は伊藤さん、泉原さんが多い日は都田さんが支えている）
   const DH_PAIRS = [{lead:['山﨑','山崎'], helper:'伊藤'}, {lead:['泉原'], helper:'都田'}];
   const praise = [];
   DH_PAIRS.forEach(pr=>{
-    const pOn = {}; monE.forEach(e=>{ if(pr.lead.includes(e.employeeName)) pOn[e.date]=(pOn[e.date]||0)+(e.p||0); });
+    const pOn = {}; monE.forEach(e=>{ if(pr.lead.includes(e.employeeName)) pOn[e.date]=(pOn[e.date]||0)+(e.amount||0); });
     const ds = Object.keys(pOn).sort(); if(!ds.length) return;
     const avg = ds.reduce((t,d)=>t+pOn[d],0)/ds.length;
     const high = ds.filter(d=> pOn[d] >= avg*1.2 && pOn[d]>0);
     const leadName = escapeHtml(pr.lead[0]), help = escapeHtml(pr.helper);
-    if(last && high.includes(last)) praise.push(['g','👏',`${Number(last.slice(5,7))}/${Number(last.slice(8))}は${leadName}さんの仕事量が多い日でした（${pOn[last]}P）。その日を支えた<b>${help}さん</b>の貢献も大きいです。${help}さん、ありがとう！`]);
+    if(last && high.includes(last)) praise.push(['g','👏',`${Number(last.slice(5,7))}/${Number(last.slice(8))}は${leadName}さんの仕事量が多い日でした。その日を支えた<b>${help}さん</b>の貢献も大きいです。${help}さん、ありがとう！`]);
     else if(high.length) praise.push(['g','👏',`今月、${leadName}さんの仕事量が多かった${high.length}日（${high.map(d=>Number(d.slice(8))+'日').join('・')}）は、<b>${help}さん</b>がしっかり支えた日です。${help}さんにも拍手！`]);
   });
   if(praise.length) adv.splice(Math.min(1, adv.length), 0, ...praise);
