@@ -2229,6 +2229,19 @@ function renderHome(){
     adv.push(['b','⇄', Math.abs(d)>=3 ? `今月はAチーム${Math.round(aNow)}%・Bチーム${Math.round(100-aNow)}%。先月より${d>0?'A':'B'}チームの割合が${Math.abs(d)}ポイント増えています。` : `A・Bチームの割合は先月とほぼ同じ（A ${Math.round(aNow)}%・B ${Math.round(100-aNow)}%）です。`]);
   }
   let riser=null; monSh.forEach((r,i)=>{ const b=prevRank[r.name]; if(b && b-(i+1)>0 && (!riser || b-(i+1)>riser.d)) riser={name:r.name,d:b-(i+1)}; });
+  // 支えてくれた人をほめる（社長の指示：山﨑さんが多い日は伊藤さん、泉原さんが多い日は都田さんが支えている）
+  const DH_PAIRS = [{lead:['山﨑','山崎'], helper:'伊藤'}, {lead:['泉原'], helper:'都田'}];
+  const praise = [];
+  DH_PAIRS.forEach(pr=>{
+    const pOn = {}; monE.forEach(e=>{ if(pr.lead.includes(e.employeeName)) pOn[e.date]=(pOn[e.date]||0)+(e.p||0); });
+    const ds = Object.keys(pOn).sort(); if(!ds.length) return;
+    const avg = ds.reduce((t,d)=>t+pOn[d],0)/ds.length;
+    const high = ds.filter(d=> pOn[d] >= avg*1.2 && pOn[d]>0);
+    const leadName = escapeHtml(pr.lead[0]), help = escapeHtml(pr.helper);
+    if(last && high.includes(last)) praise.push(['g','👏',`${Number(last.slice(5,7))}/${Number(last.slice(8))}は${leadName}さんの仕事量が多い日でした（${pOn[last]}P）。その日を支えた<b>${help}さん</b>の貢献も大きいです。${help}さん、ありがとう！`]);
+    else if(high.length) praise.push(['g','👏',`今月、${leadName}さんの仕事量が多かった${high.length}日（${high.map(d=>Number(d.slice(8))+'日').join('・')}）は、<b>${help}さん</b>がしっかり支えた日です。${help}さんにも拍手！`]);
+  });
+  if(praise.length) adv.splice(Math.min(1, adv.length), 0, ...praise);
   if(riser) adv.push(['g','★',`今月いちばん順位を上げたのは<b>${escapeHtml(riser.name)}さん</b>（先月から▲${riser.d}）。`]);
   const near = regular.map(e=>({e, j:currentJob(e)})).filter(x=>x.j.next && x.j.toNext<=60).sort((a,b)=>a.j.toNext-b.j.toNext)[0];
   if(near) adv.push(['g','↑',`<b>${escapeHtml(near.e.name)}さん</b>はあと${near.j.toNext}EXPでLv.${near.j.lv+1}です。`]);
@@ -2247,7 +2260,7 @@ function renderHome(){
   top += dc('', 'roster', '今月の納期達成率', `<div class="kp"><div><div class="big">${nkNow===null?'－':Math.round(nkNow)}<small>${nkNow===null?'':'%'}</small></div>${dhPill(nkNow!==null&&nkPrev!==null? nkNow-nkPrev:null,'pt')}</div>${dhRing(nkNow, '#3ecf8e')}</div><div class="cap">先月 ${nkPrev===null?'－':Math.round(nkPrev)+'%'}</div>`);
   top += dc('', 'charts|#bizDaily', '1日あたりのP数', `<div class="big">${perDay.toFixed(1)}<small>P</small></div>${dhPill(prevPerDay? (perDay/prevPerDay-1)*100:null)}<div class="cap">先月 ${prevPerDay.toFixed(1)}P ・ 今年の稼働 ${yearDays}日</div>`);
   top += `<div class="dc adv nogo w2 w2m" style="grid-column:1/-1"><div class="t"><span>💡 今日のひとこと（数字から自動）</span></div><ul>${
-    (adv.length?adv:[['b','i','記録がたまると、ここに進み具合のひとことが出ます。']]).slice(0,5).map(a=>`<li><i class="${a[0]}">${a[1]}</i><div>${a[2]}</div></li>`).join('')}</ul></div>`;
+    (adv.length?adv:[['b','i','記録がたまると、ここに進み具合のひとことが出ます。']]).slice(0,7).map(a=>`<li><i class="${a[0]}">${a[1]}</i><div>${a[2]}</div></li>`).join('')}</ul></div>`;
   $('#dhTop').innerHTML = top;
 
   // ---- 先月とくらべる ----
