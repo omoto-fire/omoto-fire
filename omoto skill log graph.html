@@ -2046,7 +2046,9 @@ function bizMonthShare(name, mk){
 }
 function renderBizExtras(){
   const all = allPdailyFlat();
-  const today = todayStr(), month = today.slice(0,7), prev = bizPrevMonth(month), dom = Number(today.slice(8));
+  const today = todayStr(), month = today.slice(0,7), prev = bizPrevMonth(month);
+  const lastRec = all.map(e=>e.date).sort().pop() || today;
+  const dom = lastRec.slice(0,7)===month ? Number(lastRec.slice(8)) : Number(today.slice(8));
   const pOf = (filter)=> all.filter(filter).reduce((s,e)=> s+(e.p||0), 0);
   const daysOf = (mk)=> new Set(all.filter(e=>e.date.slice(0,7)===mk).map(e=>e.date)).size;
   const curP = pOf(e=> e.date.slice(0,7)===month);
